@@ -3,7 +3,7 @@
 Metrics computed:
   - SNR         : Signal-to-Noise Ratio of perturbation (higher = more imperceptible)
   - PESQ        : Perceptual Evaluation of Speech Quality (wideband; higher = better quality)
-  - STOI        : Short-Time Objective Intelligibility (0–1; higher = more intelligible)
+  - STOI        : Short-Time Objective Intelligibility (0-1; higher = more intelligible)
   - SpeakerSim  : Cosine similarity of speaker embeddings before/after (lower = better disruption)
 
 Target thresholds (from literature):
@@ -53,7 +53,7 @@ def compute_pesq(original: np.ndarray, perturbed: np.ndarray, sample_rate: int =
 
 
 def compute_stoi(original: np.ndarray, perturbed: np.ndarray, sample_rate: int = 16000) -> Optional[float]:
-    """STOI intelligibility score (0–1). Returns None if pystoi unavailable."""
+    """STOI intelligibility score (0-1). Returns None if pystoi unavailable."""
     try:
         from pystoi import stoi
         score = stoi(original, perturbed, sample_rate, extended=False)
@@ -144,9 +144,9 @@ def compute_all_metrics(
 def print_metrics(metrics: Dict[str, Any], attack_name: str = ""):
     """Pretty-print a metrics dict."""
     label = f"[{attack_name}] " if attack_name else ""
-    print(f"\n{'─'*55}")
+    print(f"\n{'-'*55}")
     print(f"  {label}Metrics")
-    print(f"{'─'*55}")
+    print(f"{'-'*55}")
     snr = metrics.get("snr")
     pesq = metrics.get("pesq")
     stoi = metrics.get("stoi")
@@ -156,4 +156,4 @@ def print_metrics(metrics: Dict[str, Any], attack_name: str = ""):
     print(f"  PESQ (speech quality)               : {f'{pesq:.3f}' if pesq is not None else 'N/A':>12}  [target: >3.5]")
     print(f"  STOI (intelligibility)              : {f'{stoi:.3f}' if stoi is not None else 'N/A':>12}  [target: >0.90]")
     print(f"  Speaker Similarity (lower=better)   : {f'{sim:.3f}' if sim is not None else 'N/A':>12}  [target: <0.25]")
-    print(f"{'─'*55}\n")
+    print(f"{'-'*55}\n")

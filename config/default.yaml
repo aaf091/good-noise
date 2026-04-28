@@ -8,7 +8,7 @@ audio:
 attacks:
   # Which attack(s) to run (list). Options:
   #   pgd_embedding, psychoacoustic_pgd, mel_disruption,
-  #   universal_pgd, asr_disruption, spectral_filter
+  #   universal_pgd, asr_disruption, spectral_filter, combine
   active: [pgd_embedding]
 
   # Global PGD settings (overridden per-attack if specified)

@@ -4,7 +4,6 @@ Saves WAV files to samples/<speaker_id>/<utterance_id>.wav
 Selects N_SPEAKERS speakers with N_UTTES utterances each.
 """
 
-import sys
 import os
 from pathlib import Path
 
@@ -29,10 +28,14 @@ def fetch_samples():
     )
 
     speakers_seen = {}
+    selected_speakers = []
 
     for sample in ds:
         sid = str(sample["speaker_id"])
         if sid not in speakers_seen:
+            if len(selected_speakers) >= N_SPEAKERS:
+                continue
+            selected_speakers.append(sid)
             speakers_seen[sid] = []
         if len(speakers_seen[sid]) >= N_UTTES:
             continue
@@ -65,7 +68,7 @@ def fetch_samples():
         speakers_seen[sid].append(str(out_path))
         print(f"  Saved {out_path} ({len(wav)/TARGET_SR:.1f}s)")
 
-        if all(len(v) >= N_UTTES for v in speakers_seen.values()) and len(speakers_seen) >= N_SPEAKERS:
+        if all(len(speakers_seen[sid]) >= N_UTTES for sid in selected_speakers):
             break
 
     print(f"\nDone. {len(speakers_seen)} speakers, paths saved.")
@@ -75,6 +78,6 @@ def fetch_samples():
 if __name__ == "__main__":
     os.chdir(Path(__file__).parent.parent)
     speakers = fetch_samples()
-    print("\nSpeaker → utterance paths:")
+    print("\nSpeaker -> utterance paths:")
     for sid, paths in speakers.items():
         print(f"  {sid}: {paths}")

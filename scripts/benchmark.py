@@ -1,4 +1,4 @@
-"""Full benchmark: run all 6 attacks across 5 speakers (4 utterances each).
+"""Full benchmark: run all 7 attacks across 5 speakers (4 utterances each).
 
 Logs every result to experiments/ledger.jsonl and produces a summary table.
 """
@@ -20,7 +20,8 @@ OUTPUT_DIR = Path("outputs/benchmark")
 LEDGER_PATH = Path("experiments/ledger.jsonl")
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-cfg = yaml.safe_load(open(CFG_PATH))
+with open(CFG_PATH, encoding="utf-8") as f:
+    cfg = yaml.safe_load(f)
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 ATTACKS_TO_RUN = [
@@ -69,10 +70,23 @@ def log_entry(entry: dict):
 
 
 # ── Collect sample files ──────────────────────────────────────────────────────
+if not SAMPLES_DIR.exists():
+    raise SystemExit("No samples found. Run `python scripts/fetch_samples.py` first.")
+
 speaker_dirs = sorted([d for d in SAMPLES_DIR.iterdir() if d.is_dir()])
+selected_speaker_dirs = speaker_dirs[:5]
+if len(selected_speaker_dirs) < 5:
+    raise SystemExit(
+        f"Need 5 speaker directories in {SAMPLES_DIR}; found {len(selected_speaker_dirs)}."
+    )
+
 all_files = []
-for spk_dir in speaker_dirs[:5]:
+for spk_dir in selected_speaker_dirs:
     wavs = sorted(spk_dir.glob("*.wav"))[:4]
+    if len(wavs) < 4:
+        raise SystemExit(
+            f"Need 4 wav files for speaker {spk_dir.name}; found {len(wavs)}."
+        )
     for wav_path in wavs:
         all_files.append((spk_dir.name, str(wav_path)))
 
@@ -103,10 +117,11 @@ for aname in ATTACKS_TO_RUN:
     if hasattr(attack_instances[aname], "encoder"):
         attack_instances[aname].encoder = _shared_encoder
 
-# Universal PGD: train on first speaker's corpus
-print("\nTraining universal perturbation on speaker 6930 corpus...")
+# Universal PGD: train on first selected speaker's corpus
+train_speaker = selected_speaker_dirs[0].name
+print(f"\nTraining universal perturbation on speaker {train_speaker} corpus...")
 upd_atk = attack_instances["universal_pgd"]
-corpus_dir = SAMPLES_DIR / speaker_dirs[0].name
+corpus_dir = SAMPLES_DIR / train_speaker
 corpus_wavs = [load_wav(str(p))[0] for p in sorted(corpus_dir.glob("*.wav"))]
 upd_atk.train(corpus_wavs)
 print("  Universal delta trained.")
@@ -197,7 +212,7 @@ print("\nTargets: SNR>20dB | PESQ>3.5 | STOI>0.90 | SpeakerSim<0.25\n")
 summary = {
     "timestamp": datetime.datetime.utcnow().isoformat() + "Z",
     "git_commit": git_commit,
-    "n_speakers": len(speaker_dirs[:5]),
+    "n_speakers": len(selected_speaker_dirs),
     "n_utterances_per_speaker": 4,
     "device": str(DEVICE),
     "results": summary_rows,

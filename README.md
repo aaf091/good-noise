@@ -33,7 +33,7 @@ The speaker cosine similarity is computed via ECAPA-TDNN. **Below 0.25 = voice c
 
 ### Why `combine` beats individual attacks
 
-All six attacks target a different architectural surface. Running them independently and stacking their outputs produces conflicting gradients that partially cancel. **`combine` runs a unified PGD loop that simultaneously minimizes all four loss surfaces** — finding a perturbation that sits at the intersection of all feasible regions, not just one.
+The individual attacks target different architectural surfaces. Running them independently and stacking their outputs produces conflicting gradients that partially cancel. **`combine` runs a unified PGD loop that simultaneously minimizes all four loss surfaces** — finding a perturbation that sits at the intersection of all feasible regions, not just one.
 
 ```
 L = w_emb · L_embedding   +   w_mel · L_mel   +   w_kl · L_KL   +   w_psy · L_psychoacoustic
@@ -98,9 +98,9 @@ Traditional approaches (watermarking, DRM) don't prevent the model from *learnin
 
 ---
 
-## Six Open-Source Attack Modules
+## Open-Source Attack Modules
 
-All six attacks are freely available. Each targets a different part of the voice cloning stack.
+The six individual attacks and the combined attack are freely available. Each targets a different part of the voice cloning stack.
 
 ### 1. `pgd_embedding` — PGD Speaker Embedding Attack
 
@@ -142,6 +142,13 @@ A universal adversarial prefix (0.64s) that causes Whisper to output only end-of
 No adversarial noise added. Selectively attenuates formant bands (500–3500 Hz) via STFT-domain filtering + reverberation. Immune to diffusion purification ([De-AntiFake, ICML 2025](https://arxiv.org/abs/2507.02606)).
 
 - Based on: [ClearMask (ACM AsiaCCS 2025)](https://arxiv.org/abs/2508.17660)
+
+### 7. `combine` - Joint Multi-Surface Attack
+
+Runs one PGD optimization over speaker embeddings, multi-scale mel features, KL-to-noise pressure, and psychoacoustic masking. This is the recommended default when quality/runtime constraints allow it.
+
+- Speaker Sim: **-0.973** | SNR = 22.2 dB | STOI = 0.959
+- Uses the open-source fixed weights in `config/default.yaml`.
 
 ---
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""good-noise — canonical entry point.
+"""good-noise - canonical entry point.
 
 Applies adversarial audio perturbation to protect voice recordings from
 unauthorized AI training and voice cloning.
@@ -105,7 +105,8 @@ def main():
         nargs="+",
         default=None,
         help="Attack(s) to apply. Options: pgd_embedding, psychoacoustic_pgd, "
-             "mel_disruption, universal_pgd, asr_disruption, spectral_filter. "
+             "mel_disruption, universal_pgd, asr_disruption, spectral_filter, "
+             "combine. "
              "Defaults to config value.",
     )
     parser.add_argument("--config", default="config/default.yaml", help="Config YAML path")
@@ -115,7 +116,7 @@ def main():
     parser.add_argument("--no-metrics", action="store_true", help="Skip metric computation")
     args = parser.parse_args()
 
-    # ── Setup ────────────────────────────────────────────────────────────────
+    # Setup
     cfg = load_config(args.config)
     device = torch.device(
         args.device if args.device
@@ -132,7 +133,7 @@ def main():
     waveform = waveform.to(device)
     print(f"Input: {args.input} | {waveform.shape[-1]/sample_rate:.2f}s @ {sample_rate} Hz")
 
-    # ── Attack loop ──────────────────────────────────────────────────────────
+    # Attack loop
     from attacks import ATTACK_REGISTRY
     from metrics.audio_metrics import compute_all_metrics, print_metrics
 
@@ -142,12 +143,15 @@ def main():
 
     for attack_name in attack_names:
         if attack_name not in ATTACK_REGISTRY:
-            print(f"[WARN] Unknown attack '{attack_name}'. Available: {list(ATTACK_REGISTRY.keys())}")
+            print(
+                f"[WARN] Unknown attack '{attack_name}'. "
+                f"Available: {', '.join(ATTACK_REGISTRY)}"
+            )
             continue
 
-        print(f"\n{'═'*55}")
+        print(f"\n{'='*55}")
         print(f"  Running attack: {attack_name}")
-        print(f"{'═'*55}")
+        print(f"{'='*55}")
 
         attack = ATTACK_REGISTRY[attack_name](cfg, device)
 
@@ -170,7 +174,7 @@ def main():
         save_audio(protected, out_path, sample_rate)
         print(f"  Saved: {out_path}")
 
-        # ── Metrics ──────────────────────────────────────────────────────────
+        # Metrics
         metrics = {}
         if not args.no_metrics:
             print(f"  Computing metrics...")
@@ -179,7 +183,7 @@ def main():
             )
             print_metrics(metrics, attack_name)
 
-        # ── Log experiment ────────────────────────────────────────────────────
+        # Log experiment
         entry = {
             "timestamp": datetime.datetime.utcnow().isoformat() + "Z",
             "id": f"{attack_name}_{datetime.datetime.utcnow().strftime('%Y%m%d_%H%M%S')}",

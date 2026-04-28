@@ -1,11 +1,11 @@
 """Visualization suite for good-noise benchmark results.
 
 Generates publication-quality figures saved to results/:
-  1. waveform_comparison.png   — clean vs protected waveforms (all 6 attacks)
-  2. spectrogram_grid.png      — log-mel spectrograms: clean vs best 3 attacks
-  3. metrics_radar.png         — radar chart of all 4 metrics per attack
-  4. metrics_bar.png           — grouped bar chart: all metrics
-  5. perturbation_detail.png   — zoomed waveform + FFT of the perturbation itself
+  1. waveform_comparison.png   - clean vs protected waveforms (all 7 attacks)
+  2. spectrogram_grid.png      - log-mel spectrograms: clean vs best attacks
+  3. metrics_bar.png           - grouped bar chart: all metrics
+  4. perturbation_detail.png   - zoomed waveform + FFT of the perturbation itself
+  5. speaker_similarity.png    - speaker similarity by attack
 """
 
 import sys, warnings, json
@@ -48,10 +48,6 @@ ATTACK_LABELS = {
     "combine": "Combine\n(Ours)",
 }
 
-# Representative speaker/utterance for wave plots
-REPR_SPEAKER = "1320"
-REPR_UTTE = "utte00"
-
 COLORS = {
     "spectral_filter": "#FF6B6B",
     "mel_disruption": "#FFD93D",
@@ -63,6 +59,27 @@ COLORS = {
 }
 
 SR = 16000
+
+
+def find_representative_sample():
+    """Find a clean sample with matching benchmark outputs for every attack."""
+    for clean_path in sorted(SAMPLES_DIR.glob("*/*.wav")):
+        speaker = clean_path.parent.name
+        utterance = clean_path.stem
+        has_outputs = all(
+            (OUTPUTS_DIR / f"{attack}_spk{speaker}_{utterance}.wav").exists()
+            for attack in ATTACKS
+        )
+        if has_outputs:
+            return speaker, utterance
+    raise SystemExit(
+        "No complete benchmark output set found. Run "
+        "`python scripts/fetch_samples.py` and `python scripts/benchmark.py` first."
+    )
+
+
+REPR_SPEAKER = ""
+REPR_UTTE = ""
 
 
 def load_wav(path):
@@ -124,7 +141,7 @@ def plot_waveform_comparison():
     # Clean row
     style_ax(axes[0, 0])
     axes[0, 0].plot(t, clean, color="#CCCCDD", linewidth=0.5, alpha=0.9)
-    axes[0, 0].set_title("Clean Audio (LibriSpeech, Speaker 1320)", color="white", fontsize=9)
+    axes[0, 0].set_title(f"Clean Audio (LibriSpeech, Speaker {REPR_SPEAKER})", color="white", fontsize=9)
     axes[0, 0].set_ylabel("Amplitude", color="#888899", fontsize=7)
     axes[0, 0].set_xlim(0, 4)
 
@@ -211,7 +228,7 @@ def plot_spectrogram_grid():
             spine.set_color("#444466")
 
     axes[0].set_ylabel("Mel band", color="#888899", fontsize=8)
-    fig.suptitle("Log-Mel Spectrogram: Clean vs. Protected\n(Speaker 1320 — perturbation is imperceptible but spectral structure is disrupted)",
+    fig.suptitle(f"Log-Mel Spectrogram: Clean vs. Protected\n(Speaker {REPR_SPEAKER} - perturbation is imperceptible but spectral structure is disrupted)",
                  color="white", fontsize=10, fontweight="bold")
     plt.tight_layout()
     out = RESULTS_DIR / "spectrogram_grid.png"
@@ -268,7 +285,7 @@ def plot_metrics_bar():
             ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height(),
                     f"{val:.2f}", ha="center", va="bottom", color="white", fontsize=6.5)
 
-    fig.suptitle("good-noise Benchmark Results — LibriSpeech test-clean\n5 speakers × 4 utterances × 6 attacks",
+    fig.suptitle(f"good-noise Benchmark Results - LibriSpeech test-clean\n5 speakers x 4 utterances x {len(attacks)} attacks",
                  color="white", fontsize=11, fontweight="bold")
     plt.tight_layout()
     out = RESULTS_DIR / "metrics_bar.png"
@@ -306,7 +323,7 @@ def plot_perturbation_detail():
         ax_t.set_title(f"{ATTACK_LABELS[aname].replace(chr(10), ' ')}\nPerturbation (time)",
                        color="white", fontsize=8.5, fontweight="bold")
         ax_t.set_xlabel("Time (s)", color="#888899", fontsize=7)
-        ax_t.set_ylabel("δ amplitude", color="#888899", fontsize=7)
+        ax_t.set_ylabel("delta amplitude", color="#888899", fontsize=7)
         ax_t.tick_params(colors="#888899", labelsize=6)
         snr = 10 * np.log10(np.mean(clean**2) / (np.mean(delta**2) + 1e-12))
         ax_t.text(0.98, 0.97, f"SNR: {snr:.1f} dB", transform=ax_t.transAxes,
@@ -331,7 +348,7 @@ def plot_perturbation_detail():
         for spine in ax_f.spines.values():
             spine.set_color("#444466")
 
-    fig.suptitle("Perturbation Analysis: Top 3 Embedding Attacks\n(δ = protected − clean; imperceptible by design)",
+    fig.suptitle("Perturbation Analysis: Top 3 Embedding Attacks\n(delta = protected - clean; imperceptible by design)",
                  color="white", fontsize=10, fontweight="bold")
     plt.tight_layout()
     out = RESULTS_DIR / "perturbation_detail.png"
@@ -341,7 +358,7 @@ def plot_perturbation_detail():
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Figure 5: Speaker similarity by attack — dramatic results plot
+# Figure 5: Speaker similarity by attack
 # ─────────────────────────────────────────────────────────────────────────────
 
 def plot_speaker_sim_highlight():
@@ -394,6 +411,7 @@ def plot_speaker_sim_highlight():
 
 
 if __name__ == "__main__":
+    REPR_SPEAKER, REPR_UTTE = find_representative_sample()
     print("\nGenerating visualizations...")
     plot_waveform_comparison()
     plot_spectrogram_grid()
