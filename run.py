@@ -70,10 +70,35 @@ def save_audio(waveform: torch.Tensor, path: str, sample_rate: int):
     sf.write(path, wav_np, sample_rate)
 
 
+def _json_default(obj):
+    """Coerce numpy/torch scalars so ledger writes never fail.
+
+    Metric helpers return numpy float32 in several paths; json.dumps rejects
+    those outright, which previously crashed the run AFTER the protected audio
+    was already written - producing a protected file with no ledger record.
+    The ledger is the product's proof-of-protection, so it must not be the
+    fragile step.
+    """
+    if isinstance(obj, (np.integer,)):
+        return int(obj)
+    if isinstance(obj, (np.floating,)):
+        return float(obj)
+    if isinstance(obj, np.ndarray):
+        return obj.tolist()
+    if isinstance(obj, np.bool_):
+        return bool(obj)
+    if hasattr(obj, "item"):  # torch scalar tensors
+        try:
+            return obj.item()
+        except Exception:
+            pass
+    return str(obj)
+
+
 def log_experiment(ledger_path: str, entry: dict):
     Path(ledger_path).parent.mkdir(parents=True, exist_ok=True)
     with open(ledger_path, "a") as f:
-        f.write(json.dumps(entry) + "\n")
+        f.write(json.dumps(entry, default=_json_default) + "\n")
 
 
 def get_git_commit() -> str:

@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Silsila — for the sake of good noise</title>
+<style>
+  :root{
+    --bg:#14120f; --panel:#1c1917; --line:#332e28; --ink:#e8e2d6;
+    --dim:#8b8378; --thread:#c9a227; --good:#5fb87a; --bad:#e0674f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;}
+  .wrap{max-width:1080px;margin:0 auto;padding:40px 24px 80px}
+  header{text-align:center;margin-bottom:36px}
+  h1{font-size:34px;margin:0 0 6px;letter-spacing:.14em;font-weight:500}
+  .tag{color:var(--dim);font-style:italic;letter-spacing:.04em}
+  .sub{color:var(--dim);font-size:13px;margin-top:10px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:22px;margin-bottom:20px}
+  /* upload */
+  #drop{border:1.5px dashed var(--line);border-radius:10px;padding:52px 20px;text-align:center;
+    cursor:pointer;transition:.18s;background:#191614}
+  #drop:hover,#drop.over{border-color:var(--thread);background:#1f1b17}
+  #drop h3{margin:0 0 6px;font-weight:500}
+  #drop p{margin:0;color:var(--dim);font-size:13px}
+  input[type=file]{display:none}
+  /* thread animation */
+  #stage{display:none;text-align:center;padding:8px 0 4px}
+  canvas#thread{width:100%;max-width:640px;height:130px}
+  .stage-label{color:var(--thread);letter-spacing:.1em;font-size:13px;text-transform:lowercase}
+  .bar{height:3px;background:#2a2622;border-radius:2px;margin:16px auto 0;max-width:640px;overflow:hidden}
+  .bar>i{display:block;height:100%;width:0;background:var(--thread);transition:width .3s}
+  /* verdict */
+  .verdicts{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px}
+  .v{padding:18px;border-radius:9px;border:1px solid var(--line);background:var(--panel)}
+  .v .k{font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.1em}
+  .v .n{font-size:30px;font-weight:600;margin:8px 0 4px;font-variant-numeric:tabular-nums}
+  .v .d{font-size:13px;color:var(--dim)}
+  .v.ok{border-color:#2f5c3f}.v.ok .n{color:var(--good)}
+  .v.hit{border-color:#5c3329}.v.hit .n{color:var(--bad)}
+  /* metrics */
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left}
+  th{color:var(--dim);font-weight:500;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+  td.num{font-variant-numeric:tabular-nums;text-align:right}
+  .pill{font-size:11px;padding:2px 8px;border-radius:20px;border:1px solid}
+  .pill.g{color:var(--good);border-color:#2f5c3f}
+  .pill.r{color:var(--bad);border-color:#5c3329}
+  /* ab */
+  .ab{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .ab h4{margin:0 0 8px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+  audio{width:100%;filter:invert(.88) hue-rotate(180deg)}
+  canvas.wave{width:100%;height:76px;display:block;background:#191614;border:1px solid var(--line);border-radius:6px}
+  img.spec{width:100%;border-radius:6px;border:1px solid var(--line);display:block}
+  h2{font-size:15px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);font-weight:500;margin:0 0 14px}
+  .note{font-size:13px;color:var(--dim);margin-top:12px}
+  .btn{display:inline-block;background:var(--thread);color:#14120f;border:0;padding:11px 22px;
+    border-radius:7px;font-weight:600;cursor:pointer;text-decoration:none;font-size:14px}
+  .btn.ghost{background:transparent;color:var(--dim);border:1px solid var(--line)}
+  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px}
+  pre{background:#151310;border:1px solid var(--line);border-radius:7px;padding:14px;
+    overflow:auto;font-size:11.5px;color:#b9b1a3;max-height:280px}
+  .err{color:var(--bad)}
+  @media(max-width:760px){.verdicts,.ab{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>SILSILA</h1>
+    <div class="tag">for the sake of good noise</div>
+    <div class="sub" id="health">checking engine…</div>
+  </header>
+
+  <div class="panel" id="uploadPanel">
+    <div id="drop">
+      <h3>Drop a voice recording</h3>
+      <p>WAV, MP3, FLAC · up to 50 MB · your audio is never kept</p>
+    </div>
+    <input type="file" id="file" accept=".wav,.mp3,.flac,.ogg,.m4a"/>
+    <div id="stage">
+      <canvas id="thread" width="1280" height="260"></canvas>
+      <div class="stage-label" id="stageLabel">weaving</div>
+      <div class="bar"><i id="bar"></i></div>
+    </div>
+    <div class="err" id="err"></div>
+  </div>
+
+  <div id="results" style="display:none">
+    <div class="verdicts">
+      <div class="v ok" id="vQuality">
+        <div class="k">What you hear</div>
+        <div class="n" id="qSnr">—</div>
+        <div class="d" id="qDesc">signal-to-noise ratio</div>
+      </div>
+      <div class="v hit" id="vAi">
+        <div class="k">What the cloning AI hears</div>
+        <div class="n" id="aSim">—</div>
+        <div class="d" id="aDesc">speaker identity match</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Listen — A/B</h2>
+      <div class="ab">
+        <div>
+          <h4>Original</h4>
+          <audio id="audOrig" controls preload="none"></audio>
+          <canvas class="wave" id="wOrig"></canvas>
+        </div>
+        <div>
+          <h4>Protected</h4>
+          <audio id="audProt" controls preload="none"></audio>
+          <canvas class="wave" id="wProt"></canvas>
+        </div>
+      </div>
+      <div class="note" id="pertNote"></div>
+      <canvas class="wave" id="wPert" style="margin-top:8px"></canvas>
+    </div>
+
+    <div class="panel">
+      <h2>What changed — spectrograms</h2>
+      <div class="ab">
+        <img class="spec" id="specO"/>
+        <img class="spec" id="specP"/>
+      </div>
+      <img class="spec" id="specD" style="margin-top:14px"/>
+      <div class="note">Phonetic structure (low/mid bands) is preserved — that is why it sounds the same.
+        The woven thread sits in the speaker-identity bands the cloning model reads.</div>
+    </div>
+
+    <div class="panel">
+      <h2>Measurements</h2>
+      <table id="mtable"></table>
+      <div class="note">SNR, PESQ and STOI measure whether a <em>human</em> notices.
+        Speaker similarity measures whether an <em>AI</em> still recognises the voice —
+        below 0.25 cloning fails; negative means it reconstructs a different identity entirely.</div>
+    </div>
+
+    <div class="panel">
+      <h2>Proof of protection</h2>
+      <pre id="receipt"></pre>
+      <div class="row">
+        <a class="btn" id="dl" download>Download protected audio</a>
+        <button class="btn ghost" id="dlReceipt">Download receipt</button>
+        <button class="btn ghost" id="again">Protect another</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+let JOB = null, timer = null, threadAnim = null;
+
+/* ---------- health ---------- */
+async function health(){
+  try{
+    const h = await (await fetch('/api/health')).json();
+    $('#health').textContent = h.ready
+      ? `engine ready · ${h.gpu || h.device}`
+      : (h.error ? 'engine error: ' + h.error : 'engine warming up…');
+    if(!h.ready && !h.error) setTimeout(health, 1500);
+  }catch(e){ $('#health').textContent = 'server unreachable'; }
+}
+health();
+
+/* ---------- upload ---------- */
+const drop = $('#drop'), fileInput = $('#file');
+drop.onclick = () => fileInput.click();
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over');
+  if(e.dataTransfer.files[0]) upload(e.dataTransfer.files[0]); };
+fileInput.onchange = e => { if(e.target.files[0]) upload(e.target.files[0]); };
+
+async function upload(f){
+  $('#err').textContent = '';
+  $('#results').style.display = 'none';
+  drop.style.display = 'none';
+  $('#stage').style.display = 'block';
+  startThread();
+  const fd = new FormData(); fd.append('file', f);
+  try{
+    const r = await fetch('/api/protect', {method:'POST', body:fd});
+    if(!r.ok){ throw new Error((await r.json()).detail || r.statusText); }
+    JOB = (await r.json()).job_id;
+    timer = setInterval(poll, 600);
+  }catch(e){ fail(e.message); }
+}
+
+function fail(msg){
+  clearInterval(timer); stopThread();
+  $('#stage').style.display='none'; drop.style.display='block';
+  $('#err').textContent = msg;
+}
+
+async function poll(){
+  const j = await (await fetch('/api/jobs/'+JOB)).json();
+  $('#bar').style.width = Math.round((j.progress||0)*100) + '%';
+  $('#stageLabel').textContent = j.stage || j.status;
+  if(j.status === 'error'){ fail(j.error); }
+  if(j.status === 'done'){ clearInterval(timer); render(); }
+}
+
+/* ---------- thread animation ---------- */
+function startThread(){
+  const c = $('#thread'), x = c.getContext('2d');
+  let t = 0;
+  threadAnim = setInterval(()=>{
+    t += 0.045;
+    x.clearRect(0,0,c.width,c.height);
+    const prog = parseFloat($('#bar').style.width) / 100 || 0;
+    for(let s=0; s<3; s++){
+      x.beginPath();
+      x.strokeStyle = s===1 ? '#c9a227' : 'rgba(201,162,39,.32)';
+      x.lineWidth = s===1 ? 2.2 : 1.2;
+      for(let i=0;i<=c.width;i+=4){
+        const p = i/c.width;
+        // unravel in the middle, restructure toward the ends as progress rises
+        const chaos = Math.sin(p*Math.PI) * (1-prog) * 46;
+        const y = c.height/2
+          + Math.sin(p*7 + t + s*2.1) * (16 + chaos)
+          + Math.sin(p*23 - t*1.7 + s) * chaos*0.5;
+        i ? x.lineTo(i,y) : x.moveTo(i,y);
+      }
+      x.stroke();
+    }
+  }, 33);
+}
+function stopThread(){ clearInterval(threadAnim); }
+
+/* ---------- render results ---------- */
+function drawWave(canvas, env, color, normalize){
+  const c = canvas, x = c.getContext('2d');
+  const W = c.width = c.offsetWidth * 2, H = c.height = c.offsetHeight * 2;
+  x.clearRect(0,0,W,H);
+  if(!env || !env.length) return 1;
+  // The perturbation is ~1% of peak amplitude — drawn at true scale it is a flat
+  // line, which hides the very thing the user is trying to see. Scale it up and
+  // report the factor so the label stays honest.
+  let gain = 1;
+  if(normalize){
+    let peak = 0;
+    for(const mm of env) peak = Math.max(peak, Math.abs(mm[0]), Math.abs(mm[1]));
+    gain = peak > 1e-9 ? 0.92/peak : 1;
+  }
+  const mid = H/2, step = W/env.length;
+  x.strokeStyle = color; x.lineWidth = 1;
+  env.forEach((mm,i)=>{
+    const px = i*step;
+    x.beginPath();
+    x.moveTo(px, mid - Math.max(-1,Math.min(1, mm[1]*gain))*mid);
+    x.lineTo(px, mid - Math.max(-1,Math.min(1, mm[0]*gain))*mid);
+    x.stroke();
+  });
+  return gain;
+}
+
+async function render(){
+  stopThread();
+  const d = await (await fetch(`/api/jobs/${JOB}/analysis`)).json();
+  const m = d.metrics, a = d.analysis, r = d.receipt;
+
+  $('#stage').style.display='none'; drop.style.display='block';
+  $('#results').style.display='block';
+
+  // headline verdicts
+  $('#qSnr').textContent = m.snr!=null ? m.snr.toFixed(1)+' dB' : '—';
+  $('#qDesc').textContent = (m.snr>20?'imperceptible — ':'') +
+    'perturbation is ~'+(a.perturbation_peak*100).toFixed(1)+'% of peak amplitude';
+  const sim = m.speaker_similarity;
+  $('#aSim').textContent = sim!=null ? sim.toFixed(3) : '—';
+  $('#aDesc').textContent = sim==null ? '' :
+    sim < 0 ? 'opposite identity — the clone would be a different person'
+    : sim < 0.25 ? 'below cloning threshold — voice cloning fails'
+    : 'still recognisable — protection weak on this file';
+  $('#vAi').className = 'v ' + (sim!=null && sim<0.25 ? 'hit' : '');
+
+  // audio
+  $('#audOrig').src = `/api/jobs/${JOB}/audio/original`;
+  $('#audProt').src = `/api/jobs/${JOB}/audio/protected`;
+  $('#dl').href     = `/api/jobs/${JOB}/audio/protected`;
+
+  // waveforms
+  requestAnimationFrame(()=>{
+    drawWave($('#wOrig'), a.waveform_original, '#8b8378');
+    drawWave($('#wProt'), a.waveform_protected, '#c9a227');
+    const gain = drawWave($('#wPert'), a.waveform_perturbation, '#5fb87a', true);
+    $('#pertNote').innerHTML =
+      `The thread itself — the perturbation alone, amplified <b>${Math.round(gain)}×</b> `
+      + `to be visible at all. At true scale it is the flat line between the two waveforms above: `
+      + `peak ${a.perturbation_peak} (${(a.perturbation_peak*100).toFixed(1)}% of full scale), RMS ${a.perturbation_rms}.`;
+  });
+
+  // spectrograms
+  $('#specO').src = a.spec_original;
+  $('#specP').src = a.spec_protected;
+  $('#specD').src = a.spec_perturbation;
+
+  // metrics table
+  const rows = [
+    ['SNR', m.snr, 'dB', v=>v>20, '> 20 dB = imperceptible'],
+    ['PESQ', m.pesq, '', v=>v>1.5, 'perceptual quality'],
+    ['STOI', m.stoi, '', v=>v>0.90, '> 0.90 = fully intelligible'],
+    ['Speaker similarity', m.speaker_similarity, '', v=>v<0.25, '< 0.25 = cloning fails'],
+  ];
+  $('#mtable').innerHTML =
+    '<tr><th>Measure</th><th>Value</th><th>Meaning</th><th></th></tr>' +
+    rows.map(([k,v,u,ok,desc])=>{
+      if(v==null) return `<tr><td>${k}</td><td class="num">—</td><td>${desc}</td><td></td></tr>`;
+      const good = ok(v);
+      return `<tr><td>${k}</td><td class="num">${v.toFixed(3)}${u?' '+u:''}</td>`
+        + `<td style="color:var(--dim)">${desc}</td>`
+        + `<td><span class="pill ${good?'g':'r'}">${good?'pass':'check'}</span></td></tr>`;
+    }).join('');
+
+  $('#receipt').textContent = JSON.stringify(r, null, 2);
+  $('#dlReceipt').onclick = ()=>{
+    const blob = new Blob([JSON.stringify(r,null,2)], {type:'application/json'});
+    const u = URL.createObjectURL(blob), a2 = document.createElement('a');
+    a2.href = u; a2.download = `silsila_receipt_${r.job_id}.json`; a2.click();
+    URL.revokeObjectURL(u);
+  };
+  $('#again').onclick = ()=>{ $('#results').style.display='none'; fileInput.value=''; };
+  window.scrollTo({top: $('#results').offsetTop - 40, behavior:'smooth'});
+}
+</script>
+</body>
+</html>

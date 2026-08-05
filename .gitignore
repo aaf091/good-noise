@@ -33,3 +33,6 @@ Thumbs.db
 .env
 venv/
 .venv/
+
+# runtime artifacts
+experiments/silsila_ledger.jsonl

@@ -1,0 +1,39 @@
+{
+  "device": "cuda",
+  "gpu": "NVIDIA GeForce RTX 5090 Laptop GPU",
+  "cold_start_s": 4.78,
+  "attack": "combine",
+  "iterations": 200,
+  "rows": [
+    {
+      "duration_s": 5.0,
+      "attack_s": 3.57,
+      "x_realtime": 1.4,
+      "sec_per_audio_min": 42.9
+    },
+    {
+      "duration_s": 15.0,
+      "attack_s": 3.78,
+      "x_realtime": 3.96,
+      "sec_per_audio_min": 15.1
+    },
+    {
+      "duration_s": 30.0,
+      "attack_s": 5.09,
+      "x_realtime": 5.89,
+      "sec_per_audio_min": 10.2
+    },
+    {
+      "duration_s": 60.0,
+      "attack_s": 8.48,
+      "x_realtime": 7.08,
+      "sec_per_audio_min": 8.5
+    },
+    {
+      "duration_s": 120.0,
+      "attack_s": 18.35,
+      "x_realtime": 6.54,
+      "sec_per_audio_min": 9.2
+    }
+  ]
+}
