@@ -106,6 +106,30 @@ def load_audio_any(path: Path, target_sr: int) -> tuple[np.ndarray, int, dict]:
     return data.astype(np.float32), target_sr, info
 
 
+def jsonable(value: Any) -> Any:
+    """Make a value strict-JSON safe.
+
+    Silence, DC offset and other degenerate inputs produce SNR = -inf or NaN.
+    Starlette serialises with strict JSON, which rejects those, so a single
+    pathological upload used to 500 the /api/jobs endpoint FOREVER for that job
+    - the client could never learn what happened. Non-finite becomes null.
+    """
+    if isinstance(value, dict):
+        return {k: jsonable(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [jsonable(v) for v in value]
+    if isinstance(value, (np.integer,)):
+        return int(value)
+    if isinstance(value, (float, np.floating)):
+        f = float(value)
+        return f if np.isfinite(f) else None
+    if isinstance(value, (np.bool_,)):
+        return bool(value)
+    if isinstance(value, np.ndarray):
+        return jsonable(value.tolist())
+    return value
+
+
 def sha256_file(path: Path) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -254,8 +278,7 @@ def run_job(job_id: str) -> None:
         metrics = ENGINE["compute_all_metrics"](
             waveform.cpu(), protected.cpu(), sr, device, ENGINE["cfg"]
         )
-        metrics = {k: (float(v) if isinstance(v, (int, float, np.floating)) else v)
-                   for k, v in metrics.items()}
+        metrics = jsonable(metrics)
 
         with STATE_LOCK:
             job.update(progress=0.94, stage="rendering comparison")
@@ -293,6 +316,8 @@ def run_job(job_id: str) -> None:
             "engine_commit": job.get("engine_commit"),
             "audio_retention": "deleted after 48h; never retained long-term",
         }
+        receipt = jsonable(receipt)
+        analysis = jsonable(analysis)
         append_ledger(receipt)
 
         with STATE_LOCK:
@@ -315,9 +340,18 @@ def worker_loop() -> None:
 
 
 def append_ledger(receipt: dict) -> None:
+    """Append one receipt as STRICT JSON.
+
+    json.dumps happily emits `-Infinity` and `NaN`, which Python reads back but
+    every other JSON parser rejects. The ledger is the proof-of-protection
+    record and will be read by databases and other languages, so it must never
+    contain a token they cannot parse. allow_nan=False converts a silent
+    corruption into a loud failure; jsonable() has already removed the cause.
+    """
     LEDGER_PATH.parent.mkdir(parents=True, exist_ok=True)
+    line = json.dumps(jsonable(receipt), allow_nan=False)
     with open(LEDGER_PATH, "a", encoding="utf-8") as f:
-        f.write(json.dumps(receipt) + "\n")
+        f.write(line + "\n")
 
 
 def evict_expired() -> None:
@@ -401,7 +435,7 @@ def job_status(job_id: str):
             raise HTTPException(404, "unknown or expired job")
         payload = {k: v for k, v in job.items()
                    if k not in {"analysis", "input_path"}}
-    return JSONResponse(payload)
+    return JSONResponse(jsonable(payload))
 
 
 @app.get("/api/jobs/{job_id}/analysis")
@@ -412,8 +446,9 @@ def job_analysis(job_id: str):
             raise HTTPException(404, "unknown or expired job")
         if job["status"] != "done":
             raise HTTPException(409, "job not finished")
-        return JSONResponse({"analysis": job["analysis"], "metrics": job["metrics"],
-                             "receipt": job["receipt"]})
+        return JSONResponse(jsonable({"analysis": job["analysis"],
+                                      "metrics": job["metrics"],
+                                      "receipt": job["receipt"]}))
 
 
 @app.get("/api/jobs/{job_id}/audio/{which}")
@@ -433,7 +468,13 @@ def ledger(limit: int = 50):
     if not LEDGER_PATH.exists():
         return {"entries": []}
     lines = LEDGER_PATH.read_text(encoding="utf-8").strip().splitlines()
-    return {"entries": [json.loads(x) for x in lines[-limit:]][::-1]}
+    entries = []
+    for x in lines[-limit:]:
+        try:
+            entries.append(jsonable(json.loads(x)))
+        except Exception:
+            continue  # skip a legacy malformed line rather than 500 the endpoint
+    return JSONResponse({"entries": entries[::-1]})
 
 
 @app.get("/", response_class=HTMLResponse)
