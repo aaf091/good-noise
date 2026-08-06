@@ -1,0 +1,39 @@
+# Silsila service dependencies.
+#
+# Pinned to ranges that are known to work together. Two of these bounds exist
+# because of real breakage found while getting the repo running:
+#
+#   * speechbrain <=1.0.3 calls hf_hub_download(use_auth_token=...), which
+#     huggingface_hub >=1.0 removed. compat.py shims it at runtime so either
+#     side can move, but the bound documents the incompatibility.
+#   * torchaudio must match the torch build. A CPU torchaudio alongside a CUDA
+#     torch leaves SpeechBrain with no audio backend.
+
+# --- core inference (install torch matching your CUDA version first) ---
+torch>=2.1.0
+torchaudio>=2.1.0
+speechbrain>=1.0.0
+transformers>=4.40.0
+openai-whisper>=20231117
+
+# --- audio io / dsp ---
+librosa>=0.10.0
+soundfile>=0.12.1
+numpy>=1.24.0
+scipy>=1.11.0
+
+# --- metrics ---
+pesq>=0.0.4
+pystoi>=0.3.3
+
+# --- service ---
+fastapi>=0.110.0
+uvicorn[standard]>=0.29.0
+python-multipart>=0.0.9
+pyyaml>=6.0
+matplotlib>=3.8.0
+tqdm>=4.66.0
+
+# NOTE: ffmpeg must be present on the SYSTEM (not pip) for MP3/M4A/Opus decode.
+#   Debian/Ubuntu:  apt-get install -y ffmpeg
+#   The Dockerfile in this directory installs it.

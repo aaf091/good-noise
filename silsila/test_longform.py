@@ -62,7 +62,8 @@ def main():
     enc = SpeakerEncoder(device)
     cos = lambda a, b: float(torch.nn.functional.cosine_similarity(a, b, dim=-1).mean())
 
-    print(f"chunk={S.CHUNK_SECONDS}s overlap={S.CHUNK_OVERLAP_S}s "
+    auto = S.auto_chunk_seconds(device)
+    print(f"chunk={auto}s (adaptive; floor {S.CHUNK_SECONDS}s cap {S.MAX_CHUNK_SECONDS}s) overlap={S.CHUNK_OVERLAP_S}s "
           f"| GPU {torch.cuda.get_device_properties(0).total_memory/1e9:.1f} GB\n")
     print(f"{'audio':>7} {'chunks':>7} {'compute':>9} {'peakGPU':>9} "
           f"{'SNR dB':>8} {'sim':>8} {'seam':>7}  status")
@@ -84,7 +85,7 @@ def main():
         el = time.perf_counter() - t
         peak = torch.cuda.max_memory_allocated() / 1e9
         n_chunks = max(1, int(np.ceil(len(audio) /
-                       ((S.CHUNK_SECONDS - S.CHUNK_OVERLAP_S) * sr))))
+                       ((auto - S.CHUNK_OVERLAP_S) * sr))))
 
         snr = compute_snr(audio[:len(prot)], prot[:len(audio)])
         sim = cos(enc.embed(torch.from_numpy(audio).unsqueeze(0).to(device)),
@@ -95,7 +96,7 @@ def main():
         delta = prot[:len(audio)] - audio[:len(prot)]
         jumps = np.abs(np.diff(delta))
         typical = float(np.percentile(jumps, 99))
-        step = int((S.CHUNK_SECONDS - S.CHUNK_OVERLAP_S) * sr)
+        step = int((auto - S.CHUNK_OVERLAP_S) * sr)
         seam_max = 0.0
         for b in range(step, len(delta) - 1, step):
             lo, hi = max(0, b - 200), min(len(jumps), b + 200)

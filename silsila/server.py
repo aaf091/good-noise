@@ -224,6 +224,12 @@ def auto_chunk_seconds(device) -> int:
     if device.type != "cuda":
         return CHUNK_SECONDS
     try:
+        # Release the caching allocator's pool ONCE before measuring. Blocks
+        # cached from earlier jobs are reusable but count as "not free", so
+        # without this the reported headroom shrinks over the server's life and
+        # chunks get needlessly small. Once per job is cheap; once per chunk was
+        # the 3.7x regression.
+        torch.cuda.empty_cache()
         free, _total = torch.cuda.mem_get_info()
         budget_mb = (free / 1e6) * 0.55
         secs = int(budget_mb / MB_PER_AUDIO_SECOND)
