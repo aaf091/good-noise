@@ -57,6 +57,10 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 MAX_DURATION_S = 15 * 60
 RETENTION_SECONDS = 48 * 3600
+# GPU memory is ~37 MB per audio-second, so long uploads must be chunked or a
+# 10-minute podcast OOMs a 16 GB T4. 60s chunks cap peak use near 2.5 GB.
+CHUNK_SECONDS = 60
+CHUNK_OVERLAP_S = 0.5
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 WORK_DIR = Path(tempfile.gettempdir()) / "silsila_jobs"
 LEDGER_PATH = ROOT / "experiments" / "silsila_ledger.jsonl"
@@ -183,6 +187,95 @@ def spectrogram_png(audio: np.ndarray, sr: int, title: str, cmap: str = "magma",
 # engine
 # ----------------------------------------------------------------------------
 
+def friendly_error(exc: Exception) -> str:
+    """Translate an internal exception into something an artist can act on.
+
+    The raw text leaks straight to the UI, and 'NoBackendError:' tells a user
+    with a corrupt upload precisely nothing. Anything unrecognised keeps its
+    class name so the failure is still diagnosable from the logs.
+    """
+    name = type(exc).__name__
+    msg = str(exc)
+    if name in {"NoBackendError", "LibsndfileError", "SoundFileError"} or \
+            "format not recognised" in msg.lower():
+        return ("Could not read this file. It may be corrupt, empty, or not "
+                "actually the audio format its name suggests.")
+    if isinstance(exc, torch.cuda.OutOfMemoryError):
+        return ("This recording is too large to process right now. Try a "
+                "shorter clip, or retry in a few minutes.")
+    if isinstance(exc, ValueError) and "limit is" in msg:
+        return msg  # already written for humans (duration cap)
+    if "sample" in msg.lower() and "0" in msg:
+        return "This file appears to contain no audio."
+    return f"{name}: {msg}" if msg else name
+
+
+def protect_chunked(audio: np.ndarray, sr: int, device, job_id: str,
+                    chunk_s: int = CHUNK_SECONDS,
+                    overlap_s: float = CHUNK_OVERLAP_S) -> np.ndarray:
+    """Apply the attack in bounded-memory chunks.
+
+    GPU memory scales linearly with duration at ~37 MB per audio-second
+    (measured: 60s->2.3GB, 180s->6.7GB, 300s->11.1GB). A 10-minute podcast --
+    the exact use case in the brief -- needs ~22GB, which OOMs the 16GB T4 in an
+    AWS G4. Chunking caps peak memory at roughly one chunk's worth no matter how
+    long the upload is.
+
+    Chunks are processed with overlap and the PERTURBATION is crossfaded across
+    the seam. Crossfading the perturbation rather than the audio means the
+    underlying signal is never altered by the seam, so there is nothing to click.
+    """
+    n = len(audio)
+    chunk = int(chunk_s * sr)
+    if n <= chunk:
+        wav = torch.from_numpy(audio).unsqueeze(0).to(device)
+        out = ENGINE["attack"].apply(wav, sr).squeeze().detach().cpu().float().numpy()
+        del wav
+        if device.type == "cuda":
+            torch.cuda.empty_cache()
+        return out[:n]
+
+    ov = int(overlap_s * sr)
+    step = chunk - ov
+    starts = list(range(0, n, step))
+    starts = [s for s in starts if s < n]
+    perturbation = np.zeros(n, dtype=np.float32)
+    weight = np.zeros(n, dtype=np.float32)
+
+    for idx, s in enumerate(starts):
+        e = min(s + chunk, n)
+        seg = audio[s:e]
+        if len(seg) < sr // 4:  # a scrap shorter than 0.25s: carry the tail weighting
+            continue
+        wav = torch.from_numpy(seg).unsqueeze(0).to(device)
+        prot = ENGINE["attack"].apply(wav, sr).squeeze().detach().cpu().float().numpy()
+        prot = prot[:len(seg)]
+        delta = prot - seg
+
+        w = np.ones(len(seg), dtype=np.float32)
+        if ov > 0:
+            ramp = min(ov, len(seg) // 2)
+            if ramp > 0:
+                if idx > 0:
+                    w[:ramp] = np.linspace(0.0, 1.0, ramp, dtype=np.float32)
+                if e < n:
+                    w[-ramp:] = np.linspace(1.0, 0.0, ramp, dtype=np.float32)
+        perturbation[s:e] += delta * w
+        weight[s:e] += w
+
+        del wav
+        if device.type == "cuda":
+            torch.cuda.empty_cache()
+        with STATE_LOCK:
+            job = JOBS.get(job_id)
+            if job:
+                job["progress"] = 0.10 + 0.75 * ((idx + 1) / len(starts))
+                job["stage"] = f"weaving the thread ({idx+1}/{len(starts)})"
+
+    weight[weight < 1e-6] = 1.0
+    return (audio + perturbation / weight).astype(np.float32)
+
+
 def init_engine() -> None:
     """Load config + attack once. Called on startup in a background thread."""
     try:
@@ -258,17 +351,20 @@ def run_job(job_id: str) -> None:
         device = ENGINE["device"]
         waveform = torch.from_numpy(audio).unsqueeze(0).to(device)
 
-        # Hook the attack's progress bar for honest reporting.
+        # Hook the attack's progress bar for honest reporting. For chunked runs
+        # the chunk loop reports progress itself, so the hook only drives the
+        # single-chunk case.
         import attacks.combine as combine_mod
 
         real_tqdm = combine_mod.tqdm
-        combine_mod.tqdm = ProgressTqdm(job_id)
+        if len(audio) <= CHUNK_SECONDS * sr:
+            combine_mod.tqdm = ProgressTqdm(job_id)
         try:
-            protected = ENGINE["attack"].apply(waveform, sr)
+            protected_np = protect_chunked(audio, sr, device, job_id)
         finally:
             combine_mod.tqdm = real_tqdm
 
-        protected_np = protected.squeeze().detach().cpu().float().numpy()
+        protected = torch.from_numpy(protected_np).unsqueeze(0)
         protected_path = jdir / "protected.wav"
         sf.write(str(protected_path), protected_np, sr)
 
@@ -324,10 +420,13 @@ def run_job(job_id: str) -> None:
             job.update(status="done", progress=1.0, stage="complete",
                        metrics=metrics, analysis=analysis, receipt=receipt,
                        finished_at=time.time())
+        persist_job(JOBS[job_id])
     except Exception as exc:
         with STATE_LOCK:
-            job.update(status="error", error=f"{type(exc).__name__}: {exc}",
+            job.update(status="error", error=friendly_error(exc),
+                       error_detail=f"{type(exc).__name__}: {exc}",
                        progress=1.0, stage="failed", finished_at=time.time())
+        persist_job(JOBS[job_id])
 
 
 def worker_loop() -> None:
@@ -337,6 +436,50 @@ def worker_loop() -> None:
             run_job(job_id)
         finally:
             JOB_QUEUE.task_done()
+
+
+def persist_job(job: dict) -> None:
+    """Write a finished job's record beside its audio.
+
+    JOBS is in-memory, so before this a restart made every completed job return
+    404 even though its audio was still sitting on disk inside the retention
+    window -- the user's download link and receipt died with the process, for no
+    reason. One small JSON file next to the audio makes the job survive a deploy.
+    """
+    try:
+        jdir = WORK_DIR / job["id"]
+        jdir.mkdir(parents=True, exist_ok=True)
+        keep = {k: v for k, v in job.items() if k not in {"input_path"}}
+        (jdir / "job.json").write_text(
+            json.dumps(jsonable(keep), allow_nan=False), encoding="utf-8")
+    except Exception as exc:
+        print(f"[silsila] could not persist job {job.get('id')}: {exc}")
+
+
+def restore_jobs() -> None:
+    """Rehydrate finished jobs from disk on startup."""
+    if not WORK_DIR.exists():
+        return
+    restored = 0
+    for d in WORK_DIR.iterdir():
+        f = d / "job.json"
+        if not f.is_file():
+            continue
+        try:
+            job = json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        # Anything unfinished when the process died cannot be resumed; mark it
+        # honestly rather than leaving the client polling a job that is gone.
+        if job.get("status") not in ("done", "error"):
+            job["status"] = "error"
+            job["error"] = "server restarted while this job was running"
+            job.setdefault("finished_at", time.time())
+        with STATE_LOCK:
+            JOBS[job["id"]] = job
+        restored += 1
+    if restored:
+        print(f"[silsila] restored {restored} job(s) from disk")
 
 
 def append_ledger(receipt: dict) -> None:
@@ -355,12 +498,46 @@ def append_ledger(receipt: dict) -> None:
 
 
 def evict_expired() -> None:
-    """Delete audio older than the retention window; ledger records survive."""
+    """Delete audio older than the retention window; ledger records survive.
+
+    Sweeps the WORK_DIR itself, not just the in-memory job table, so audio left
+    behind by a previous process (crash, restart, deploy) is still cleaned up.
+    Without that, a restart orphans files that nothing will ever delete and the
+    48-hour promise quietly becomes false.
+    """
     now = time.time()
     for job_id, job in list(JOBS.items()):
         if job.get("finished_at") and now - job["finished_at"] > RETENTION_SECONDS:
             shutil.rmtree(WORK_DIR / job_id, ignore_errors=True)
             JOBS.pop(job_id, None)
+
+    if not WORK_DIR.exists():
+        return
+    for d in WORK_DIR.iterdir():
+        if not d.is_dir():
+            continue
+        try:
+            age = now - d.stat().st_mtime
+        except OSError:
+            continue
+        if age > RETENTION_SECONDS:
+            shutil.rmtree(d, ignore_errors=True)
+            JOBS.pop(d.name, None)
+
+
+def retention_loop() -> None:
+    """Run the sweep on a timer.
+
+    Eviction used to fire only on upload, so a quiet weekend meant audio sat on
+    disk well past the retention window while the UI kept promising otherwise.
+    A privacy guarantee that depends on traffic is not a guarantee.
+    """
+    while True:
+        try:
+            evict_expired()
+        except Exception as exc:
+            print(f"[silsila] retention sweep failed: {exc}")
+        time.sleep(600)
 
 
 # ----------------------------------------------------------------------------
@@ -372,6 +549,8 @@ def _startup() -> None:
     WORK_DIR.mkdir(parents=True, exist_ok=True)
     threading.Thread(target=init_engine, daemon=True).start()
     threading.Thread(target=worker_loop, daemon=True).start()
+    threading.Thread(target=retention_loop, daemon=True).start()
+    restore_jobs()
 
 
 @app.get("/api/health")

@@ -176,7 +176,14 @@ drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over');
 fileInput.onchange = e => { if(e.target.files[0]) upload(e.target.files[0]); };
 
 async function upload(f){
+  // Reset visible state first. Without this a new upload briefly shows the
+  // PREVIOUS job's final state -- "failed" at a full progress bar -- for the
+  // ~600ms before the first poll lands, which reads as an instant failure.
   $('#err').textContent = '';
+  $('#bar').style.width = '0%';
+  $('#stageLabel').textContent = 'uploading';
+  JOB = null;
+  clearInterval(timer);
   $('#results').style.display = 'none';
   drop.style.display = 'none';
   $('#stage').style.display = 'block';
@@ -258,6 +265,17 @@ function drawWave(canvas, env, color, normalize){
   return gain;
 }
 
+function drawWaveforms(a){
+  drawWave($('#wOrig'), a.waveform_original, '#8b8378');
+  drawWave($('#wProt'), a.waveform_protected, '#c9a227');
+  const gain = drawWave($('#wPert'), a.waveform_perturbation, '#5fb87a', true);
+  $('#pertNote').innerHTML =
+    `The thread itself — the perturbation alone, amplified <b>${Math.round(gain)}×</b> `
+    + `to be visible at all. At true scale it is the flat line between the two waveforms above: `
+    + `peak ${a.perturbation_peak} (${(a.perturbation_peak*100).toFixed(1)}% of full scale), `
+    + `RMS ${a.perturbation_rms}.`;
+}
+
 async function render(){
   stopThread();
   const d = await (await fetch(`/api/jobs/${JOB}/analysis`)).json();
@@ -284,15 +302,13 @@ async function render(){
   $('#dl').href     = `/api/jobs/${JOB}/audio/protected`;
 
   // waveforms
-  requestAnimationFrame(()=>{
-    drawWave($('#wOrig'), a.waveform_original, '#8b8378');
-    drawWave($('#wProt'), a.waveform_protected, '#c9a227');
-    const gain = drawWave($('#wPert'), a.waveform_perturbation, '#5fb87a', true);
-    $('#pertNote').innerHTML =
-      `The thread itself — the perturbation alone, amplified <b>${Math.round(gain)}×</b> `
-      + `to be visible at all. At true scale it is the flat line between the two waveforms above: `
-      + `peak ${a.perturbation_peak} (${(a.perturbation_peak*100).toFixed(1)}% of full scale), RMS ${a.perturbation_rms}.`;
-  });
+  // Draw synchronously. requestAnimationFrame is SUSPENDED in a backgrounded
+  // tab, so a user who uploads and switches away came back to blank waveforms
+  // and a missing caption. Reading offsetWidth forces layout, which is all the
+  // rAF was buying us.
+  drawWaveforms(a);
+  // Re-draw on resize so the canvases stay sharp and correctly scaled.
+  window.onresize = () => drawWaveforms(a);
 
   // spectrograms
   $('#specO').src = a.spec_original;
