@@ -46,8 +46,37 @@ above are the protection, not the codec.
   lands at −0.224, only just inside the threshold. Worth knowing, though a
   cloner working from 8 kHz telephone audio has a badly degraded source anyway.
 
+## Does it work on voices other than the demo one?
+
+A beta user is not our sample speaker. If the fixed open-source weights only
+worked on voices resembling the tuning set, the product would fail *silently*
+for everyone else — handing them a file that looks protected and is not. That
+is the worst possible failure mode, so it is worth testing directly.
+
+`silsila/test_speakers.py`, every file in `samples/` (20 utterances, 5 speakers,
+118 s total):
+
+| | speaker similarity | SNR |
+|---|---:|---:|
+| mean | −0.971 | 22.2 dB |
+| **worst case** | **−0.950** | **18.2 dB** |
+| best | −0.982 | — |
+| std dev | **0.007** | — |
+
+**Cloning defeated on 20/20 files.** Every speaker's worst case sits between
+−0.950 and −0.969 — all far below the 0.25 failure threshold.
+
+The standard deviation is the real result: **0.007** across five different
+voices means the protection is not voice-dependent. The defaults are not tuned
+to one speaker, so a beta user's own recording should behave like these.
+
+Also worth noting: a **1.7-second** clip still protected at −0.950. Voice
+cloning tools advertise working from 3-second samples, so short-clip coverage
+matters.
+
 ## What this does not cover
 
 Adaptive adversaries who know the exact attack and optimise against it;
+voices far outside LibriSpeech (singing, heavy accents, children, non-English);
 time-stretching and pitch-shifting; partial-clip extraction; and re-recording
 through air. Those are the honest next tests, not claims.
