@@ -263,9 +263,12 @@ def protect_chunked(audio: np.ndarray, sr: int, device, job_id: str,
         perturbation[s:e] += delta * w
         weight[s:e] += w
 
-        del wav
-        if device.type == "cuda":
-            torch.cuda.empty_cache()
+        del wav, prot
+        # NOTE: no empty_cache() here. Calling it per chunk forces a device
+        # sync and throws away the caching allocator's pool, so every chunk
+        # re-allocates from scratch -- measured 3.7x slower end to end. The
+        # allocator reuses the same blocks across chunks by design, and peak
+        # memory is already bounded by the chunk size.
         with STATE_LOCK:
             job = JOBS.get(job_id)
             if job:

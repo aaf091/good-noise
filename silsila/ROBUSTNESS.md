@@ -46,6 +46,42 @@ above are the protection, not the codec.
   lands at −0.224, only just inside the threshold. Worth knowing, though a
   cloner working from 8 kHz telephone audio has a badly degraded source anyway.
 
+## Long uploads: chunking, and what it costs
+
+GPU memory scales linearly with duration at **~37 MB per audio-second**
+(measured: 60s→2.3 GB, 180s→6.7 GB, 300s→11.1 GB). A 10-minute podcast — the
+use case in the brief — needs **~22 GB unchunked and would OOM the 16 GB T4 in
+an AWS G4**. Long audio is therefore processed in 60-second chunks with 0.5 s
+overlap, crossfading the *perturbation* across seams so the underlying signal
+is never altered at a boundary.
+
+| audio | chunks | peak GPU | SNR | speaker sim | seam |
+|---|---:|---:|---:|---:|---:|
+| 90 s | 2 | 2.3 GB | 23.4 dB | −0.803 | 1.03× |
+| 300 s | 6 | 2.4 GB | 22.5 dB | −0.680 | 1.03× |
+| 600 s | 11 | 2.4 GB | 22.0 dB | −0.620 | 1.03× |
+
+**Peak memory is flat** at ~2.4 GB regardless of length, which is the whole
+point — it now fits comfortably on the target hardware.
+
+**Seams are invisible.** The "seam" column is the largest sample-to-sample jump
+in the perturbation near a chunk boundary, divided by the 99th-percentile jump
+elsewhere. At 1.03× the boundaries are statistically indistinguishable from
+ordinary signal variation, so there is nothing to hear.
+
+### The honest caveat: protection weakens with length
+
+Speaker similarity drifts from −0.803 at 90 s to −0.620 at 600 s. Every value is
+still far below the 0.25 cloning-failure threshold — a **348% margin** even at
+ten minutes — so cloning fails decisively in all cases. But the trend is real
+and worth stating rather than burying.
+
+The cause: each chunk is optimised against *its own* embedding, while the
+similarity above is measured over the *whole file*. The per-chunk perturbations
+are individually optimal but not jointly coherent across the full recording, so
+the aggregate effect is slightly diluted as the file grows. A future version
+could optimise chunks against a shared global embedding target to recover this.
+
 ## Does it work on voices other than the demo one?
 
 A beta user is not our sample speaker. If the fixed open-source weights only
