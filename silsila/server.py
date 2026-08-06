@@ -59,7 +59,9 @@ MAX_DURATION_S = 15 * 60
 RETENTION_SECONDS = 48 * 3600
 # GPU memory is ~37 MB per audio-second, so long uploads must be chunked or a
 # 10-minute podcast OOMs a 16 GB T4. 60s chunks cap peak use near 2.5 GB.
-CHUNK_SECONDS = 60
+CHUNK_SECONDS = 60          # floor: safe on small cards
+MAX_CHUNK_SECONDS = 420     # ceiling: beyond this the win flattens
+MB_PER_AUDIO_SECOND = 37    # measured on the combine attack
 CHUNK_OVERLAP_S = 0.5
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 WORK_DIR = Path(tempfile.gettempdir()) / "silsila_jobs"
@@ -210,8 +212,28 @@ def friendly_error(exc: Exception) -> str:
     return f"{name}: {msg}" if msg else name
 
 
+def auto_chunk_seconds(device) -> int:
+    """Size chunks to the GPU actually present.
+
+    Memory cost is ~37 MB per audio-second (measured). A fixed 60s chunk is safe
+    everywhere but leaves big cards idle: 60s does not saturate a 25 GB device,
+    and throughput measured ~3x worse than processing the file whole. Sizing the
+    chunk to ~55% of free memory keeps the OOM guarantee on a 16 GB T4 while
+    letting a larger card use bigger, far more efficient chunks.
+    """
+    if device.type != "cuda":
+        return CHUNK_SECONDS
+    try:
+        free, _total = torch.cuda.mem_get_info()
+        budget_mb = (free / 1e6) * 0.55
+        secs = int(budget_mb / MB_PER_AUDIO_SECOND)
+        return max(CHUNK_SECONDS, min(secs, MAX_CHUNK_SECONDS))
+    except Exception:
+        return CHUNK_SECONDS
+
+
 def protect_chunked(audio: np.ndarray, sr: int, device, job_id: str,
-                    chunk_s: int = CHUNK_SECONDS,
+                    chunk_s: int = None,
                     overlap_s: float = CHUNK_OVERLAP_S) -> np.ndarray:
     """Apply the attack in bounded-memory chunks.
 
@@ -225,6 +247,8 @@ def protect_chunked(audio: np.ndarray, sr: int, device, job_id: str,
     the seam. Crossfading the perturbation rather than the audio means the
     underlying signal is never altered by the seam, so there is nothing to click.
     """
+    if chunk_s is None:
+        chunk_s = auto_chunk_seconds(device)
     n = len(audio)
     chunk = int(chunk_s * sr)
     if n <= chunk:

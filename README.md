@@ -227,9 +227,18 @@ parameters, and the measured metrics — hashes only, never the audio.
 | 60 s | 8.5 s |
 | 120 s | 18.4 s |
 
-Marginal cost is ~0.13 s per second of audio, so a 3-minute upload takes ~26 s
-and a 10-minute podcast ~81 s. Protection quality is flat across duration
-(speaker similarity −0.957 to −0.982 from 5 s to 120 s).
+Marginal cost is ~0.13 s per second of audio for anything that fits in a single
+chunk, so a 2-minute upload takes ~18 s. Protection quality is flat across that
+range (speaker similarity −0.957 to −0.982 from 5 s to 120 s).
+
+**Longer uploads are chunked and cost more.** GPU memory grows at ~37 MB per
+audio-second, so a 10-minute file needs ~22 GB unchunked and would OOM the 16 GB
+T4 in an AWS G4. Chunk size is therefore sized to the GPU present (~55% of free
+memory, floor 60 s, ceiling 420 s), which bounds peak memory on any card.
+Chunking costs throughput because smaller chunks under-utilise the device — see
+[silsila/ROBUSTNESS.md](silsila/ROBUSTNESS.md) for the measured table, including
+the honest note that protection weakens with length (−0.803 at 90 s to −0.620 at
+600 s, all still far below the 0.25 cloning-failure threshold).
 
 ### Robustness
 
