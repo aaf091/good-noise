@@ -200,6 +200,58 @@ python run.py input.wav --attack combine --output protected.wav --device cuda
 
 ---
 
+## Silsila — the web service
+
+`silsila/` wraps this repo as a web tool: upload audio, get it protected, and
+verify both halves of the claim side by side — that a human hears no change,
+and that the cloning model no longer recognises the voice.
+
+```bash
+pip install fastapi uvicorn python-multipart
+python silsila/server.py          # http://127.0.0.1:8000
+```
+
+The speaker encoder loads **once** at startup (cold start ~4.8 s on a 5090), so
+users never pay it. Jobs run one at a time through an explicit queue, and the
+progress bar is driven by the attack's real PGD iteration count rather than a
+timer. Every completed job appends a receipt to `experiments/silsila_ledger.jsonl`
+containing the SHA-256 of the original **and** protected files, the attack
+parameters, and the measured metrics — hashes only, never the audio.
+
+### Measured runtime (`scripts/bench_runtime.py`, RTX 5090, warm model)
+
+| audio duration | compute |
+|---|---|
+| 5 s | 3.6 s |
+| 30 s | 5.1 s |
+| 60 s | 8.5 s |
+| 120 s | 18.4 s |
+
+Marginal cost is ~0.13 s per second of audio, so a 3-minute upload takes ~26 s
+and a 10-minute podcast ~81 s. Protection quality is flat across duration
+(speaker similarity −0.957 to −0.982 from 5 s to 120 s).
+
+### Robustness
+
+Protection survives all 12 real-world transforms tested — MP3 at every bitrate,
+AAC, Opus, resampling, loudness normalisation, double re-encoding, and two
+deliberate removal attempts. See [silsila/ROBUSTNESS.md](silsila/ROBUSTNESS.md)
+for the table, the control, and an honest list of what was not tested.
+
+### Tests
+
+```bash
+python silsila/test_robustness.py   # does protection survive distribution?
+python silsila/test_api.py          # formats, degenerate audio, abuse, queue
+```
+
+### Scope note
+
+The pipeline resamples to 16 kHz mono, because the attacks target 16 kHz speech
+models. That is correct for voice — podcasts, vocal stems, spoken word. A full
+44.1 kHz stereo music mix comes back as 16 kHz mono, which is a real limitation
+rather than a bug, and would need a band-split path to address.
+
 ## Benchmarking
 
 ```bash
