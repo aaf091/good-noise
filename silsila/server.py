@@ -33,6 +33,7 @@ import json
 import os
 import queue
 import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -54,8 +55,8 @@ from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
-MAX_UPLOAD_BYTES = 50 * 1024 * 1024
-MAX_DURATION_S = 15 * 60
+MAX_UPLOAD_BYTES = 200 * 1024 * 1024
+MAX_DURATION_S = 60 * 60
 RETENTION_SECONDS = 48 * 3600
 # GPU memory is ~37 MB per audio-second, so long uploads must be chunked or a
 # 10-minute podcast OOMs a 16 GB T4. 60s chunks cap peak use near 2.5 GB.
@@ -153,6 +154,20 @@ def envelope(audio: np.ndarray, buckets: int = 900) -> list:
     trimmed = audio[: (n // step) * step].reshape(-1, step)
     return [[round(float(v), 4), round(float(w), 4)]
             for v, w in zip(trimmed.min(axis=1), trimmed.max(axis=1))]
+
+
+def wav_to_mp3(wav_path: Path, mp3_path: Path, bitrate: str = "192k") -> bool:
+    """Convert a WAV file to MP3 for streaming playback. Returns True on success."""
+    try:
+        subprocess.run(
+            ["ffmpeg", "-y", "-i", str(wav_path), "-codec:a", "libmp3lame",
+             "-b:a", bitrate, str(mp3_path)],
+            capture_output=True, check=True, timeout=120,
+        )
+        return True
+    except Exception as exc:
+        print(f"[silsila] mp3 encode failed: {exc}")
+        return False
 
 
 def spectrogram_png(audio: np.ndarray, sr: int, title: str, cmap: str = "magma",
@@ -402,6 +417,11 @@ def run_job(job_id: str) -> None:
         sf.write(str(protected_path), protected_np, sr)
 
         with STATE_LOCK:
+            job.update(progress=0.86, stage="encoding for playback")
+        wav_to_mp3(original_path, jdir / "original.mp3")
+        wav_to_mp3(protected_path, jdir / "protected.mp3")
+
+        with STATE_LOCK:
             job.update(progress=0.88, stage="measuring disruption")
 
         metrics = ENGINE["compute_all_metrics"](
@@ -618,7 +638,7 @@ async def protect(file: UploadFile = File(...)):
             if size > MAX_UPLOAD_BYTES:
                 out.close()
                 shutil.rmtree(jdir, ignore_errors=True)
-                raise HTTPException(413, "file exceeds 50 MB")
+                raise HTTPException(413, "file exceeds 200 MB")
             out.write(chunk)
 
     try:
@@ -664,15 +684,22 @@ def job_analysis(job_id: str):
 
 
 @app.get("/api/jobs/{job_id}/audio/{which}")
-def job_audio(job_id: str, which: str):
+def job_audio(job_id: str, which: str, format: str = "wav"):
     if which not in {"original", "protected"}:
         raise HTTPException(400, "which must be original|protected")
-    path = WORK_DIR / job_id / f"{which}.wav"
+    if format not in {"wav", "mp3"}:
+        raise HTTPException(400, "format must be wav|mp3")
+    path = WORK_DIR / job_id / f"{which}.{format}"
+    if not path.exists():
+        path = WORK_DIR / job_id / f"{which}.wav"
+        format = "wav"
     if not path.exists():
         raise HTTPException(404, "audio expired or not ready")
+    media = "audio/mpeg" if format == "mp3" else "audio/wav"
     stem = Path(JOBS.get(job_id, {}).get("filename", "audio")).stem
-    name = f"{stem}_protected.wav" if which == "protected" else f"{stem}_original.wav"
-    return FileResponse(str(path), media_type="audio/wav", filename=name)
+    suffix = "protected" if which == "protected" else "original"
+    name = f"{stem}_{suffix}.{format}"
+    return FileResponse(str(path), media_type=media, filename=name)
 
 
 @app.get("/api/ledger")

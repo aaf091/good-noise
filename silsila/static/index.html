@@ -31,6 +31,16 @@
   .stage-label{color:var(--thread);letter-spacing:.1em;font-size:13px;text-transform:lowercase}
   .bar{height:3px;background:#2a2622;border-radius:2px;margin:16px auto 0;max-width:640px;overflow:hidden}
   .bar>i{display:block;height:100%;width:0;background:var(--thread);transition:width .3s}
+  /* processing detail area */
+  .proc-detail{max-width:640px;margin:14px auto 0;text-align:center}
+  .proc-timer{font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums;margin-bottom:14px}
+  .proc-timer span{color:var(--ink)}
+  .proc-fact{background:#191614;border:1px solid var(--line);border-radius:8px;padding:14px 18px;
+    font-size:13px;color:var(--dim);line-height:1.6;min-height:62px;
+    transition:opacity .4s}
+  .proc-fact strong{color:var(--ink);font-weight:500}
+  .proc-fact-label{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--thread);
+    margin-bottom:6px;font-weight:500}
   /* verdict */
   .verdicts{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px}
   .v{padding:18px;border-radius:9px;border:1px solid var(--line);background:var(--panel)}
@@ -62,7 +72,49 @@
   pre{background:#151310;border:1px solid var(--line);border-radius:7px;padding:14px;
     overflow:auto;font-size:11.5px;color:#b9b1a3;max-height:280px}
   .err{color:var(--bad)}
-  @media(max-width:760px){.verdicts,.ab{grid-template-columns:1fr}}
+  /* audio loading indicator */
+  .audio-wrap{position:relative}
+  .audio-loading{font-size:12px;color:var(--dim);margin-top:4px;min-height:18px}
+  /* intro / guide */
+  .intro{text-align:center;max-width:640px;margin:0 auto 28px;color:var(--dim);font-size:14px;line-height:1.7}
+  .intro strong{color:var(--ink);font-weight:500}
+  .guide{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}
+  .guide-card{background:#191614;border:1px solid var(--line);border-radius:8px;padding:16px}
+  .guide-card h4{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--thread);font-weight:500}
+  .guide-card p{margin:0;font-size:13px;color:var(--dim);line-height:1.55}
+  .guide-card ul{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--dim);line-height:1.7}
+  .guide-card li{margin-bottom:2px}
+  .guide-card .good-tag{color:var(--good)}
+  .guide-card .ok-tag{color:var(--thread)}
+  .guide-card .dim-tag{color:var(--dim)}
+  /* how it works row */
+  .how{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:14px}
+  .how-step{text-align:center;padding:14px 10px;background:#191614;border:1px solid var(--line);border-radius:8px}
+  .how-step .num{display:inline-block;width:24px;height:24px;line-height:24px;border-radius:50%;
+    background:var(--thread);color:#14120f;font-size:12px;font-weight:700;margin-bottom:8px}
+  .how-step p{margin:0;font-size:13px;color:var(--dim)}
+  .how-step p strong{color:var(--ink);font-weight:500}
+  /* time estimate */
+  .time-est{background:#191614;border:1px solid var(--line);border-radius:8px;padding:12px 16px;
+    margin-top:14px;font-size:13px;color:var(--dim);line-height:1.6}
+  .time-est strong{color:var(--ink);font-weight:500}
+  .time-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px;text-align:center}
+  .time-grid .tg{padding:6px;border-radius:6px;background:var(--panel)}
+  .time-grid .tg .dur{font-size:12px;color:var(--dim)}
+  .time-grid .tg .est{font-size:14px;color:var(--ink);font-weight:500;margin-top:2px}
+  /* reading results guide */
+  .results-guide{background:#191614;border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:20px}
+  .results-guide summary{cursor:pointer;font-size:13px;color:var(--thread);letter-spacing:.06em;
+    text-transform:uppercase;font-weight:500;list-style:none;display:flex;align-items:center;gap:6px}
+  .results-guide summary::-webkit-details-marker{display:none}
+  .results-guide summary::before{content:'';display:inline-block;width:0;height:0;
+    border-left:5px solid var(--thread);border-top:4px solid transparent;border-bottom:4px solid transparent;transition:.2s}
+  .results-guide[open] summary::before{transform:rotate(90deg)}
+  .results-guide .guide-body{margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .results-guide .guide-item h5{margin:0 0 4px;font-size:12px;color:var(--ink);font-weight:500;text-transform:uppercase;letter-spacing:.06em}
+  .results-guide .guide-item p{margin:0;font-size:13px;color:var(--dim);line-height:1.55}
+  @media(max-width:760px){.verdicts,.ab,.guide,.results-guide .guide-body{grid-template-columns:1fr}
+    .how,.time-grid{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
@@ -73,21 +125,108 @@
     <div class="sub" id="health">checking engine…</div>
   </header>
 
+  <div class="intro">
+    <strong>Silsila weaves an invisible adversarial thread into your audio</strong> that makes
+    AI voice cloning fail — while keeping the recording sounding identical to human ears.
+    Upload a file, and we show you proof: what <em>you</em> hear vs. what the <em>cloning AI</em> hears.
+  </div>
+
   <div class="panel" id="uploadPanel">
     <div id="drop">
-      <h3>Drop a voice recording</h3>
-      <p>WAV, MP3, FLAC · up to 50 MB · your audio is never kept</p>
+      <h3>Drop a voice recording or vocal stem</h3>
+      <p>WAV, MP3, FLAC, OGG, M4A · up to 200 MB / 60 min · deleted after 48 hours</p>
     </div>
     <input type="file" id="file" accept=".wav,.mp3,.flac,.ogg,.m4a"/>
+
+    <div class="guide">
+      <div class="guide-card">
+        <h4>Best results</h4>
+        <ul>
+          <li><span class="good-tag">Isolated vocals / acapellas</span></li>
+          <li><span class="good-tag">Speech recordings, podcasts</span></li>
+          <li><span class="ok-tag">Vocal stems from a mix</span></li>
+          <li><span class="dim-tag">Full songs (voice is protected, but output is 16 kHz mono)</span></li>
+        </ul>
+      </div>
+      <div class="guide-card">
+        <h4>Good to know</h4>
+        <p>The protection targets the <strong>speaker identity frequencies</strong> that cloning
+        models read — the same bands used by tools like XTTS, RVC, and SoVITS.
+        Audio is analysed at 16 kHz mono (what these models use internally), so
+        isolated voice tracks give the cleanest results.
+        The perturbation is typically ~1% of peak amplitude — inaudible to humans,
+        devastating to AI.</p>
+      </div>
+    </div>
+
+    <div class="how">
+      <div class="how-step"><div class="num">1</div><p><strong>Upload</strong> your voice audio</p></div>
+      <div class="how-step"><div class="num">2</div><p>We <strong>weave</strong> an adversarial thread into the speaker-identity bands</p></div>
+      <div class="how-step"><div class="num">3</div><p><strong>Download</strong> your protected file + a proof-of-protection receipt</p></div>
+    </div>
+
+    <div class="time-est">
+      <strong>Processing time depends on length.</strong> The attack runs 200 gradient-descent
+      iterations over each 60-second chunk of audio on a GPU. Longer files take proportionally longer.
+      <div class="time-grid">
+        <div class="tg"><div class="dur">30 sec</div><div class="est">~30s</div></div>
+        <div class="tg"><div class="dur">5 min</div><div class="est">~3 min</div></div>
+        <div class="tg"><div class="dur">15 min</div><div class="est">~10 min</div></div>
+        <div class="tg"><div class="dur">1 hour</div><div class="est">~40 min</div></div>
+      </div>
+    </div>
+
     <div id="stage">
       <canvas id="thread" width="1280" height="260"></canvas>
       <div class="stage-label" id="stageLabel">weaving</div>
       <div class="bar"><i id="bar"></i></div>
+      <div class="proc-detail">
+        <div class="proc-timer" id="procTimer"></div>
+        <div class="proc-fact" id="procFact">
+          <div class="proc-fact-label">What's happening</div>
+          <span id="procFactText"></span>
+        </div>
+      </div>
     </div>
     <div class="err" id="err"></div>
   </div>
 
   <div id="results" style="display:none">
+    <details class="results-guide" open>
+      <summary>How to read your results</summary>
+      <div class="guide-body">
+        <div class="guide-item">
+          <h5>The two verdict cards</h5>
+          <p>The left card shows <strong>SNR</strong> (signal-to-noise ratio) — how much the audio changed
+          from a human perspective. Above 20 dB the perturbation is imperceptible.
+          The right card shows <strong>speaker similarity</strong> — whether a cloning AI still
+          recognises the voice. Below 0.25 cloning fails; negative means the AI
+          reconstructs a completely different person.</p>
+        </div>
+        <div class="guide-item">
+          <h5>A/B comparison</h5>
+          <p>Play both clips and try to hear a difference — you shouldn't. The waveforms
+          look identical because the perturbation is ~1% of peak amplitude. The green
+          "thread" waveform below is the perturbation alone, amplified so you can see
+          its shape.</p>
+        </div>
+        <div class="guide-item">
+          <h5>Spectrograms</h5>
+          <p>Frequency over time. The low and mid bands (speech content) are untouched — that's
+          why it sounds the same. The perturbation concentrates in the speaker-identity bands
+          that cloning models read. The third spectrogram isolates the thread itself.</p>
+        </div>
+        <div class="guide-item">
+          <h5>Measurements table</h5>
+          <p><strong>SNR</strong> &gt; 20 dB = imperceptible change.
+          <strong>PESQ</strong> = perceptual quality score.
+          <strong>STOI</strong> &gt; 0.90 = fully intelligible speech.
+          <strong>Speaker similarity</strong> &lt; 0.25 = cloning fails.
+          Green "pass" means the metric is in the safe range.</p>
+        </div>
+      </div>
+    </details>
+
     <div class="verdicts">
       <div class="v ok" id="vQuality">
         <div class="k">What you hear</div>
@@ -103,15 +242,20 @@
 
     <div class="panel">
       <h2>Listen — A/B</h2>
+      <div class="note" style="margin-top:0;margin-bottom:14px">
+        Play both clips and try to hear a difference. Audio streams as MP3 for fast playback;
+        the download button gives you the full-quality WAV.</div>
       <div class="ab">
-        <div>
+        <div class="audio-wrap">
           <h4>Original</h4>
           <audio id="audOrig" controls preload="none"></audio>
+          <div class="audio-loading" id="loadOrig"></div>
           <canvas class="wave" id="wOrig"></canvas>
         </div>
-        <div>
+        <div class="audio-wrap">
           <h4>Protected</h4>
           <audio id="audProt" controls preload="none"></audio>
+          <div class="audio-loading" id="loadProt"></div>
           <canvas class="wave" id="wProt"></canvas>
         </div>
       </div>
@@ -152,7 +296,78 @@
 
 <script>
 const $ = s => document.querySelector(s);
-let JOB = null, timer = null, threadAnim = null;
+let JOB = null, timer = null, threadAnim = null, factTimer = null, clockTimer = null;
+let uploadStart = 0;
+
+/* ---------- processing facts ---------- */
+const FACTS = [
+  {stage:'all', text:'Voice cloning models extract a <strong>192-dimensional voiceprint</strong> from audio. Silsila makes that voiceprint point to a completely different person.'},
+  {stage:'all', text:'Each iteration uses <strong>Projected Gradient Descent</strong> (PGD) — the same optimisation technique used in AI safety research — to refine the adversarial thread.'},
+  {stage:'all', text:'The perturbation targets <strong>speaker-identity frequencies</strong> while preserving phonetic content. That is why you can still understand every word.'},
+  {stage:'all', text:'The thread is typically <strong>~1% of peak amplitude</strong> — far below human hearing threshold, but it completely rewires how a neural network reads the voice.'},
+  {stage:'all', text:'Long audio is processed in <strong>overlapping 60-second chunks</strong> with crossfaded perturbations at the seams, so there are no audible clicks or gaps.'},
+  {stage:'all', text:'Speaker similarity below <strong>0.25</strong> means cloning fails. Silsila typically achieves <strong>-0.95</strong> — the AI thinks it heard a completely different person.'},
+  {stage:'all', text:'The attack runs <strong>four loss surfaces simultaneously</strong>: embedding disruption, mel-spectrogram disruption, KL divergence toward noise, and psychoacoustic masking.'},
+  {stage:'all', text:'Voice cloning tools like <strong>XTTS, RVC, and SoVITS</strong> all operate at 16 kHz internally. The protection is computed at that exact frequency — meeting the AI on its own ground.'},
+  {stage:'all', text:'The adversarial thread is <strong>mathematically optimised</strong> to sit below the psychoacoustic masking threshold — frequencies your ear already ignores.'},
+  {stage:'all', text:'After protection, we run <strong>four independent measurements</strong>: SNR (loudness of the change), PESQ (perceptual quality), STOI (intelligibility), and speaker similarity (identity match).'},
+  {stage:'weaving', text:'Right now the GPU is running gradient descent — computing how to <strong>minimally perturb</strong> the audio so that a cloning model reads a different identity.'},
+  {stage:'measuring', text:'The thread is woven. Now we are <strong>measuring the damage</strong> — computing how much the AI\'s perception changed vs. how little a human would notice.'},
+];
+let factIdx = 0;
+
+function rotateFact(stage){
+  const pool = FACTS.filter(f => f.stage === 'all' || f.stage === stage);
+  if(!pool.length) return;
+  factIdx = (factIdx + 1) % pool.length;
+  const el = $('#procFactText');
+  el.style.opacity = '0';
+  setTimeout(()=>{
+    el.innerHTML = pool[factIdx].text;
+    el.style.opacity = '1';
+  }, 300);
+}
+
+function startFacts(){
+  factIdx = -1;
+  rotateFact('all');
+  factTimer = setInterval(()=> rotateFact(currentStage()), 8000);
+}
+function stopFacts(){ clearInterval(factTimer); }
+function currentStage(){
+  const t = $('#stageLabel').textContent || '';
+  if(t.includes('weav') || t.includes('chunk')) return 'weaving';
+  if(t.includes('measur') || t.includes('render')) return 'measuring';
+  return 'all';
+}
+
+/* ---------- elapsed / eta ---------- */
+function fmtTime(s){
+  s = Math.round(s);
+  if(s < 60) return s + 's';
+  const m = Math.floor(s/60), ss = s % 60;
+  return m + ':' + String(ss).padStart(2,'0');
+}
+
+function startClock(){
+  uploadStart = Date.now();
+  updateClock();
+  clockTimer = setInterval(updateClock, 1000);
+}
+function stopClock(){ clearInterval(clockTimer); }
+
+function updateClock(){
+  const el = $('#procTimer');
+  const elapsed = (Date.now() - uploadStart) / 1000;
+  const prog = parseFloat($('#bar').style.width) / 100 || 0;
+  let txt = '<span>' + fmtTime(elapsed) + '</span> elapsed';
+  if(prog > 0.08 && prog < 0.95){
+    const total = elapsed / prog;
+    const remain = total * (1 - prog);
+    txt += ' · ~<span>' + fmtTime(remain) + '</span> remaining';
+  }
+  el.innerHTML = txt;
+}
 
 /* ---------- health ---------- */
 async function health(){
@@ -176,18 +391,19 @@ drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over');
 fileInput.onchange = e => { if(e.target.files[0]) upload(e.target.files[0]); };
 
 async function upload(f){
-  // Reset visible state first. Without this a new upload briefly shows the
-  // PREVIOUS job's final state -- "failed" at a full progress bar -- for the
-  // ~600ms before the first poll lands, which reads as an instant failure.
   $('#err').textContent = '';
   $('#bar').style.width = '0%';
   $('#stageLabel').textContent = 'uploading';
+  $('#procTimer').innerHTML = '';
   JOB = null;
   clearInterval(timer);
   $('#results').style.display = 'none';
   drop.style.display = 'none';
+  document.querySelectorAll('.guide,.how,.time-est').forEach(e=>e.style.display='none');
   $('#stage').style.display = 'block';
   startThread();
+  startClock();
+  startFacts();
   const fd = new FormData(); fd.append('file', f);
   try{
     const r = await fetch('/api/protect', {method:'POST', body:fd});
@@ -198,15 +414,28 @@ async function upload(f){
 }
 
 function fail(msg){
-  clearInterval(timer); stopThread();
+  clearInterval(timer); stopThread(); stopClock(); stopFacts();
   $('#stage').style.display='none'; drop.style.display='block';
+  document.querySelectorAll('.guide,.how,.time-est').forEach(e=>e.style.display='');
   $('#err').textContent = msg;
 }
 
 async function poll(){
   const j = await (await fetch('/api/jobs/'+JOB)).json();
   $('#bar').style.width = Math.round((j.progress||0)*100) + '%';
-  $('#stageLabel').textContent = j.stage || j.status;
+
+  // build a rich stage label
+  let label = j.stage || j.status;
+  if(j.step != null && j.total_steps){
+    label += ' · iteration ' + j.step + ' / ' + j.total_steps;
+  }
+  if(j.duration_s && j.duration_s > 60 && j.stage && j.stage.includes('weav')){
+    const chunks = Math.ceil(j.duration_s / 60);
+    const doneChunks = Math.max(0, Math.round((j.progress - 0.10) / 0.75 * chunks));
+    label += ' · chunk ' + Math.min(doneChunks + 1, chunks) + ' / ' + chunks;
+  }
+  $('#stageLabel').textContent = label;
+
   if(j.status === 'error'){ fail(j.error); }
   if(j.status === 'done'){ clearInterval(timer); render(); }
 }
@@ -225,7 +454,6 @@ function startThread(){
       x.lineWidth = s===1 ? 2.2 : 1.2;
       for(let i=0;i<=c.width;i+=4){
         const p = i/c.width;
-        // unravel in the middle, restructure toward the ends as progress rises
         const chaos = Math.sin(p*Math.PI) * (1-prog) * 46;
         const y = c.height/2
           + Math.sin(p*7 + t + s*2.1) * (16 + chaos)
@@ -238,15 +466,22 @@ function startThread(){
 }
 function stopThread(){ clearInterval(threadAnim); }
 
+/* ---------- audio loading ---------- */
+function hookAudioLoading(audioEl, labelEl){
+  labelEl.textContent = '';
+  audioEl.addEventListener('loadstart', ()=> labelEl.textContent = 'loading audio…');
+  audioEl.addEventListener('canplay', ()=> labelEl.textContent = '');
+  audioEl.addEventListener('waiting', ()=> labelEl.textContent = 'buffering…');
+  audioEl.addEventListener('playing', ()=> labelEl.textContent = '');
+  audioEl.addEventListener('error', ()=> labelEl.textContent = 'audio failed to load');
+}
+
 /* ---------- render results ---------- */
 function drawWave(canvas, env, color, normalize){
   const c = canvas, x = c.getContext('2d');
   const W = c.width = c.offsetWidth * 2, H = c.height = c.offsetHeight * 2;
   x.clearRect(0,0,W,H);
   if(!env || !env.length) return 1;
-  // The perturbation is ~1% of peak amplitude — drawn at true scale it is a flat
-  // line, which hides the very thing the user is trying to see. Scale it up and
-  // report the factor so the label stays honest.
   let gain = 1;
   if(normalize){
     let peak = 0;
@@ -270,18 +505,19 @@ function drawWaveforms(a){
   drawWave($('#wProt'), a.waveform_protected, '#c9a227');
   const gain = drawWave($('#wPert'), a.waveform_perturbation, '#5fb87a', true);
   $('#pertNote').innerHTML =
-    `The thread itself — the perturbation alone, amplified <b>${Math.round(gain)}×</b> `
+    `The thread itself — the perturbation alone, amplified <b>${Math.round(gain)}x</b> `
     + `to be visible at all. At true scale it is the flat line between the two waveforms above: `
     + `peak ${a.perturbation_peak} (${(a.perturbation_peak*100).toFixed(1)}% of full scale), `
     + `RMS ${a.perturbation_rms}.`;
 }
 
 async function render(){
-  stopThread();
+  stopThread(); stopClock(); stopFacts();
   const d = await (await fetch(`/api/jobs/${JOB}/analysis`)).json();
   const m = d.metrics, a = d.analysis, r = d.receipt;
 
   $('#stage').style.display='none'; drop.style.display='block';
+  document.querySelectorAll('.guide,.how,.time-est').forEach(e=>e.style.display='');
   $('#results').style.display='block';
 
   // headline verdicts
@@ -296,18 +532,15 @@ async function render(){
     : 'still recognisable — protection weak on this file';
   $('#vAi').className = 'v ' + (sim!=null && sim<0.25 ? 'hit' : '');
 
-  // audio
-  $('#audOrig').src = `/api/jobs/${JOB}/audio/original`;
-  $('#audProt').src = `/api/jobs/${JOB}/audio/protected`;
+  // audio with loading indicators
+  hookAudioLoading($('#audOrig'), $('#loadOrig'));
+  hookAudioLoading($('#audProt'), $('#loadProt'));
+  $('#audOrig').src = `/api/jobs/${JOB}/audio/original?format=mp3`;
+  $('#audProt').src = `/api/jobs/${JOB}/audio/protected?format=mp3`;
   $('#dl').href     = `/api/jobs/${JOB}/audio/protected`;
 
   // waveforms
-  // Draw synchronously. requestAnimationFrame is SUSPENDED in a backgrounded
-  // tab, so a user who uploads and switches away came back to blank waveforms
-  // and a missing caption. Reading offsetWidth forces layout, which is all the
-  // rAF was buying us.
   drawWaveforms(a);
-  // Re-draw on resize so the canvases stay sharp and correctly scaled.
   window.onresize = () => drawWaveforms(a);
 
   // spectrograms
