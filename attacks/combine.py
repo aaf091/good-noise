@@ -91,6 +91,7 @@ class CombineAttack(BaseAttack):
         waveform: torch.Tensor,
         sample_rate: int,
         weights: Optional[Dict[str, float]] = None,
+        params: Optional[Dict[str, float]] = None,
     ) -> torch.Tensor:
         """Apply the combined attack.
 
@@ -98,17 +99,29 @@ class CombineAttack(BaseAttack):
             waveform:    (1, T) or (T,) float32 at 16 kHz.
             sample_rate: must be 16000.
             weights:     Optional override dict with keys w_emb, w_mel, w_kl, w_psy.
-                         If None, uses defaults from config (or proprietary API values
-                         if supplied by the GoodNoise weight-selection service).
+            params:      Optional override dict with keys eps, alpha, iterations.
 
         Returns:
             Protected waveform, same shape as input.
         """
+        w_emb = self.w_emb
+        w_mel = self.w_mel
+        w_kl  = self.w_kl
+        w_psy = self.w_psy
+        eps   = self.eps
+        alpha = self.alpha
+        iters = self.iterations
+
         if weights:
-            self.w_emb = weights.get("w_emb", self.w_emb)
-            self.w_mel = weights.get("w_mel", self.w_mel)
-            self.w_kl  = weights.get("w_kl",  self.w_kl)
-            self.w_psy = weights.get("w_psy", self.w_psy)
+            w_emb = weights.get("w_emb", w_emb)
+            w_mel = weights.get("w_mel", w_mel)
+            w_kl  = weights.get("w_kl",  w_kl)
+            w_psy = weights.get("w_psy", w_psy)
+
+        if params:
+            eps   = params.get("eps",   eps)
+            alpha = params.get("alpha", alpha)
+            iters = int(params.get("iterations", iters))
 
         x = self._ensure_2d(waveform).to(self.device).detach()
         x_np = x.squeeze(0).cpu().numpy()
@@ -122,15 +135,15 @@ class CombineAttack(BaseAttack):
         mask_linear = compute_masking_threshold(
             x_np, sample_rate, n_fft=2048, gain_db=self.masking_gain_db
         )
-        psy_budget = float(mask_linear.mean()) * self.eps * 10.0
-        psy_budget = min(psy_budget, self.eps)
+        psy_budget = float(mask_linear.mean()) * eps * 10.0
+        psy_budget = min(psy_budget, eps)
 
         # ── Initialize delta ──────────────────────────────────────────────
-        delta = torch.zeros_like(x).uniform_(-self.eps * 0.3, self.eps * 0.3)
+        delta = torch.zeros_like(x).uniform_(-eps * 0.3, eps * 0.3)
         delta.requires_grad_(True)
 
         # ── Unified PGD loop ──────────────────────────────────────────────
-        for step in tqdm(range(self.iterations), desc="CombineAttack", leave=False):
+        for step in tqdm(range(iters), desc="CombineAttack", leave=False):
             x_adv = (x + delta).clamp(-1.0, 1.0)
 
             # 1 · Speaker embedding loss
@@ -142,9 +155,7 @@ class CombineAttack(BaseAttack):
             l_kl  = torch.tensor(0.0, device=self.device, requires_grad=True)
             for mt, clean_mel in zip(self.mel_transforms, clean_mels):
                 adv_mel = mt(x_adv)
-                # Maximize L1 distance in mel space
                 l_mel = l_mel + (-F.l1_loss(adv_mel, clean_mel))
-                # KL: drive mel distribution toward N(0,1)
                 mean = adv_mel.mean()
                 var  = adv_mel.var()
                 l_kl = l_kl + (-0.5 * (1 + torch.log(var + 1e-8) - mean**2 - var))
@@ -157,17 +168,17 @@ class CombineAttack(BaseAttack):
 
             # ── Composite loss ────────────────────────────────────────────
             loss = (
-                self.w_emb * l_emb
-                + self.w_mel * l_mel
-                + self.w_kl  * l_kl
-                + self.w_psy * l_psy
+                w_emb * l_emb
+                + w_mel * l_mel
+                + w_kl  * l_kl
+                + w_psy * l_psy
             )
 
             loss.backward()
 
             with torch.no_grad():
-                delta.data = delta.data - self.alpha * delta.grad.sign()
-                delta.data = delta.data.clamp(-self.eps, self.eps)
+                delta.data = delta.data - alpha * delta.grad.sign()
+                delta.data = delta.data.clamp(-eps, eps)
                 delta.data = (x + delta.data).clamp(-1.0, 1.0) - x
 
             if delta.grad is not None:
@@ -183,7 +194,7 @@ class CombineAttack(BaseAttack):
         ).item()
         print(
             f"  [combine] SNR={snr:.1f} dB | speaker-sim={sim_after:.3f} "
-            f"| weights=(emb={self.w_emb}, mel={self.w_mel}, kl={self.w_kl}, psy={self.w_psy})"
+            f"| weights=(emb={w_emb}, mel={w_mel}, kl={w_kl}, psy={w_psy})"
         )
 
         return x_protected.squeeze(0) if waveform.dim() == 1 else x_protected

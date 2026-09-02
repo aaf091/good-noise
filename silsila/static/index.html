@@ -4,44 +4,109 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>Silsila — for the sake of good noise</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
 <style>
   :root{
-    --bg:#14120f; --panel:#1c1917; --line:#332e28; --ink:#e8e2d6;
-    --dim:#8b8378; --thread:#c9a227; --good:#5fb87a; --bad:#e0674f;
+    --bg:#13110e;--panel:#1a1714;--surface:#1e1b16;--line:#2e2924;
+    --ink:#e5dfd3;--dim:#8a8074;--thread:#c49a20;--good:#5cb876;--bad:#d95e48;
+    --serif:'Cormorant',Georgia,serif;
+    --sans:ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;
   }
   *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--ink);
-    font:15px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;}
-  .wrap{max-width:1080px;margin:0 auto;padding:40px 24px 80px}
-  header{text-align:center;margin-bottom:36px}
-  h1{font-size:34px;margin:0 0 6px;letter-spacing:.14em;font-weight:500}
-  .tag{color:var(--dim);font-style:italic;letter-spacing:.04em}
-  .sub{color:var(--dim);font-size:13px;margin-top:10px}
-  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:22px;margin-bottom:20px}
-  /* upload */
-  #drop{border:1.5px dashed var(--line);border-radius:10px;padding:52px 20px;text-align:center;
-    cursor:pointer;transition:.18s;background:#191614}
+  [hidden]{display:none!important}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 var(--sans)}
+  .grain{position:fixed;inset:0;pointer-events:none;z-index:9999;opacity:.03}
+  .wrap{max-width:720px;margin:0 auto;padding:60px 24px 100px}
+
+  /* ── header ── */
+  header{text-align:center;margin-bottom:8px}
+  h1{font:300 46px/1.1 var(--serif);margin:0;letter-spacing:.18em;color:var(--ink)}
+  .tag{font:italic 300 20px/1.4 var(--serif);color:var(--dim);margin-top:2px}
+  .health{font-size:12px;color:var(--dim);margin-top:10px;letter-spacing:.04em}
+
+  /* ── thread line ── */
+  .tl{border:none;height:1px;margin:32px 0;
+    background:linear-gradient(90deg,transparent,var(--thread) 20%,var(--thread) 80%,transparent);opacity:.35}
+
+  /* ── intro ── */
+  .intro{text-align:center;color:var(--dim);font-size:15px;line-height:1.75;max-width:600px;margin:0 auto}
+  .intro strong{color:var(--ink);font-weight:500}
+  .intro em{color:var(--thread);font-style:normal}
+
+  /* ── mode selector ── */
+  .mode-section{text-align:center;margin-top:28px}
+  .mode-title{font:500 13px/1 var(--sans);text-transform:uppercase;letter-spacing:.12em;color:var(--dim);margin-bottom:12px}
+  .mode-sel{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel)}
+  .mode-sel input[type=radio]{position:absolute;opacity:0;pointer-events:none;width:0;height:0}
+  .mode-sel label{padding:10px 22px;cursor:pointer;font-size:14px;color:var(--dim);
+    transition:background .2s,color .2s;border-right:1px solid var(--line);user-select:none}
+  .mode-sel label:last-of-type{border-right:none}
+  .mode-sel input:checked+label{background:var(--thread);color:#13110e;font-weight:600}
+  .mode-hint{font-size:13px;color:var(--dim);margin-top:10px;min-height:20px;transition:opacity .3s}
+
+  /* ── drop zone ── */
+  #drop{border:1.5px dashed var(--line);border-radius:10px;padding:48px 20px;text-align:center;
+    cursor:pointer;transition:.18s;background:var(--surface);margin-top:24px}
   #drop:hover,#drop.over{border-color:var(--thread);background:#1f1b17}
-  #drop h3{margin:0 0 6px;font-weight:500}
+  #drop h3{margin:0 0 6px;font:400 18px/1.3 var(--serif);color:var(--ink)}
   #drop p{margin:0;color:var(--dim);font-size:13px}
   input[type=file]{display:none}
-  /* thread animation */
+  .err{color:var(--bad);font-size:14px;margin-top:10px;text-align:center;min-height:20px}
+
+  /* ── quick actions ── */
+  .or-line{text-align:center;color:var(--dim);font-size:12px;letter-spacing:.12em;margin:16px 0;
+    display:flex;align-items:center;gap:12px}
+  .or-line::before,.or-line::after{content:'';flex:1;height:1px;background:var(--line)}
+  .actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
+  .btn{display:inline-block;background:var(--thread);color:#13110e;border:0;padding:11px 22px;
+    border-radius:7px;font-weight:600;cursor:pointer;text-decoration:none;font-size:14px;font-family:var(--sans)}
+  .btn-ghost{display:inline-block;background:transparent;color:var(--dim);border:1px solid var(--line);
+    padding:9px 18px;border-radius:7px;cursor:pointer;font-size:13px;font-family:var(--sans);transition:.2s}
+  .btn-ghost:hover{border-color:var(--thread);color:var(--ink)}
+  .btn-ghost:disabled{opacity:.4;cursor:default}
+
+  /* ── recording ── */
+  .rec-ui{display:flex;align-items:center;justify-content:center;gap:14px}
+  .rec-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--bad);
+    animation:pulse 1.2s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+  .rec-time{font-size:14px;color:var(--ink);font-variant-numeric:tabular-nums}
+  .rec-max{color:var(--dim);font-size:13px}
+
+  /* ── time note ── */
+  .time-note{text-align:center;font-size:13px;color:var(--dim);margin-top:18px;line-height:1.6}
+  .time-note strong{color:var(--ink);font-weight:500}
+
+  /* ── recent ── */
+  .recent{margin-top:24px}
+  .sec-title{font:500 13px/1 var(--sans);text-transform:uppercase;letter-spacing:.12em;color:var(--dim);margin:0 0 12px}
+  .recent-item{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--surface);
+    border:1px solid var(--line);border-radius:8px;margin-bottom:6px;cursor:pointer;transition:.15s;font-size:13px}
+  .recent-item:hover{border-color:var(--thread)}
+  .recent-name{color:var(--ink);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .recent-mode{color:var(--thread);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+  .recent-time{color:var(--dim)}
+  .recent-metrics{color:var(--dim);font-variant-numeric:tabular-nums}
+  .recent-arrow{color:var(--dim)}
+
+  /* ── processing ── */
   #stage{display:none;text-align:center;padding:8px 0 4px}
-  canvas#thread{width:100%;max-width:640px;height:130px}
+  canvas#thread{width:100%;height:130px}
   .stage-label{color:var(--thread);letter-spacing:.1em;font-size:13px;text-transform:lowercase}
   .bar{height:3px;background:#2a2622;border-radius:2px;margin:16px auto 0;max-width:640px;overflow:hidden}
   .bar>i{display:block;height:100%;width:0;background:var(--thread);transition:width .3s}
-  /* processing detail area */
   .proc-detail{max-width:640px;margin:14px auto 0;text-align:center}
   .proc-timer{font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums;margin-bottom:14px}
   .proc-timer span{color:var(--ink)}
-  .proc-fact{background:#191614;border:1px solid var(--line);border-radius:8px;padding:14px 18px;
-    font-size:13px;color:var(--dim);line-height:1.6;min-height:62px;
-    transition:opacity .4s}
+  .proc-fact{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 18px;
+    font-size:13px;color:var(--dim);line-height:1.6;min-height:62px;transition:opacity .4s}
   .proc-fact strong{color:var(--ink);font-weight:500}
   .proc-fact-label{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--thread);
     margin-bottom:6px;font-weight:500}
-  /* verdict */
+
+  /* ── results ── */
   .verdicts{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px}
   .v{padding:18px;border-radius:9px;border:1px solid var(--line);background:var(--panel)}
   .v .k{font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.1em}
@@ -49,199 +114,163 @@
   .v .d{font-size:13px;color:var(--dim)}
   .v.ok{border-color:#2f5c3f}.v.ok .n{color:var(--good)}
   .v.hit{border-color:#5c3329}.v.hit .n{color:var(--bad)}
-  /* metrics */
+  .rpanel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:22px;margin-bottom:20px}
   table{width:100%;border-collapse:collapse;font-size:14px}
   th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left}
   th{color:var(--dim);font-weight:500;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
   td.num{font-variant-numeric:tabular-nums;text-align:right}
   .pill{font-size:11px;padding:2px 8px;border-radius:20px;border:1px solid}
-  .pill.g{color:var(--good);border-color:#2f5c3f}
-  .pill.r{color:var(--bad);border-color:#5c3329}
-  /* ab */
+  .pill.g{color:var(--good);border-color:#2f5c3f}.pill.r{color:var(--bad);border-color:#5c3329}
   .ab{display:grid;grid-template-columns:1fr 1fr;gap:18px}
   .ab h4{margin:0 0 8px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
   audio{width:100%;filter:invert(.88) hue-rotate(180deg)}
-  canvas.wave{width:100%;height:76px;display:block;background:#191614;border:1px solid var(--line);border-radius:6px}
+  canvas.wave{width:100%;height:76px;display:block;background:var(--surface);border:1px solid var(--line);border-radius:6px}
   img.spec{width:100%;border-radius:6px;border:1px solid var(--line);display:block}
-  h2{font-size:15px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);font-weight:500;margin:0 0 14px}
-  .note{font-size:13px;color:var(--dim);margin-top:12px}
-  .btn{display:inline-block;background:var(--thread);color:#14120f;border:0;padding:11px 22px;
-    border-radius:7px;font-weight:600;cursor:pointer;text-decoration:none;font-size:14px}
-  .btn.ghost{background:transparent;color:var(--dim);border:1px solid var(--line)}
+  h2.sec{font:500 13px/1 var(--sans);text-transform:uppercase;letter-spacing:.12em;color:var(--dim);margin:0 0 14px}
+  .note{font-size:13px;color:var(--dim);margin-top:12px;line-height:1.6}
+  .audio-wrap{position:relative}
+  .audio-loading{font-size:12px;color:var(--dim);margin-top:4px;min-height:18px}
   .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px}
   pre{background:#151310;border:1px solid var(--line);border-radius:7px;padding:14px;
     overflow:auto;font-size:11.5px;color:#b9b1a3;max-height:280px}
-  .err{color:var(--bad)}
-  /* audio loading indicator */
-  .audio-wrap{position:relative}
-  .audio-loading{font-size:12px;color:var(--dim);margin-top:4px;min-height:18px}
-  /* intro / guide */
-  .intro{text-align:center;max-width:640px;margin:0 auto 28px;color:var(--dim);font-size:14px;line-height:1.7}
-  .intro strong{color:var(--ink);font-weight:500}
-  .guide{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}
-  .guide-card{background:#191614;border:1px solid var(--line);border-radius:8px;padding:16px}
-  .guide-card h4{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--thread);font-weight:500}
-  .guide-card p{margin:0;font-size:13px;color:var(--dim);line-height:1.55}
-  .guide-card ul{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--dim);line-height:1.7}
-  .guide-card li{margin-bottom:2px}
-  .guide-card .good-tag{color:var(--good)}
-  .guide-card .ok-tag{color:var(--thread)}
-  .guide-card .dim-tag{color:var(--dim)}
-  /* how it works row */
-  .how{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:14px}
-  .how-step{text-align:center;padding:14px 10px;background:#191614;border:1px solid var(--line);border-radius:8px}
-  .how-step .num{display:inline-block;width:24px;height:24px;line-height:24px;border-radius:50%;
-    background:var(--thread);color:#14120f;font-size:12px;font-weight:700;margin-bottom:8px}
-  .how-step p{margin:0;font-size:13px;color:var(--dim)}
-  .how-step p strong{color:var(--ink);font-weight:500}
-  /* time estimate */
-  .time-est{background:#191614;border:1px solid var(--line);border-radius:8px;padding:12px 16px;
-    margin-top:14px;font-size:13px;color:var(--dim);line-height:1.6}
-  .time-est strong{color:var(--ink);font-weight:500}
-  .time-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px;text-align:center}
-  .time-grid .tg{padding:6px;border-radius:6px;background:var(--panel)}
-  .time-grid .tg .dur{font-size:12px;color:var(--dim)}
-  .time-grid .tg .est{font-size:14px;color:var(--ink);font-weight:500;margin-top:2px}
-  /* reading results guide */
-  .results-guide{background:#191614;border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:20px}
+
+  /* ── results guide ── */
+  .results-guide{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:20px}
   .results-guide summary{cursor:pointer;font-size:13px;color:var(--thread);letter-spacing:.06em;
     text-transform:uppercase;font-weight:500;list-style:none;display:flex;align-items:center;gap:6px}
   .results-guide summary::-webkit-details-marker{display:none}
   .results-guide summary::before{content:'';display:inline-block;width:0;height:0;
     border-left:5px solid var(--thread);border-top:4px solid transparent;border-bottom:4px solid transparent;transition:.2s}
   .results-guide[open] summary::before{transform:rotate(90deg)}
-  .results-guide .guide-body{margin-top:14px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
-  .results-guide .guide-item h5{margin:0 0 4px;font-size:12px;color:var(--ink);font-weight:500;text-transform:uppercase;letter-spacing:.06em}
-  .results-guide .guide-item p{margin:0;font-size:13px;color:var(--dim);line-height:1.55}
-  @media(max-width:760px){.verdicts,.ab,.guide,.results-guide .guide-body{grid-template-columns:1fr}
-    .how,.time-grid{grid-template-columns:1fr 1fr}}
+  .results-guide .guide-body{margin-top:14px;font-size:13px;color:var(--dim);line-height:1.7}
+  .results-guide .guide-body p{margin:0 0 10px}
+  .results-guide .guide-body strong{color:var(--ink);font-weight:500}
+
+  @media(max-width:640px){
+    .wrap{padding:40px 16px 80px}
+    h1{font-size:36px}
+    .mode-sel label{padding:8px 14px;font-size:13px}
+    .verdicts,.ab{grid-template-columns:1fr}
+    .actions{flex-direction:column;align-items:center}
+  }
 </style>
 </head>
 <body>
+<div class="grain" id="grain"></div>
 <div class="wrap">
   <header>
     <h1>SILSILA</h1>
     <div class="tag">for the sake of good noise</div>
-    <div class="sub" id="health">checking engine…</div>
+    <div class="health" id="health">checking engine...</div>
   </header>
 
-  <div class="intro">
+  <hr class="tl">
+
+  <div class="intro" id="introText">
     <strong>Silsila weaves an invisible adversarial thread into your audio</strong> that makes
-    AI voice cloning fail — while keeping the recording sounding identical to human ears.
+    AI voice cloning fail &mdash; while keeping the recording sounding identical to human ears.
     Upload a file, and we show you proof: what <em>you</em> hear vs. what the <em>cloning AI</em> hears.
   </div>
 
-  <div class="panel" id="uploadPanel">
+  <div id="uploadSection">
+    <div class="mode-section" id="modeSection">
+      <div class="mode-title">What kind of audio?</div>
+      <div class="mode-sel">
+        <input type="radio" name="mode" id="mVocals" value="vocals" checked>
+        <label for="mVocals">Vocals</label>
+        <input type="radio" name="mode" id="mFull" value="full_mix">
+        <label for="mFull">Full Mix</label>
+        <input type="radio" name="mode" id="mInst" value="instrumental">
+        <label for="mInst">Instrumental</label>
+      </div>
+      <div class="mode-hint" id="modeHint">Isolated voice, acapella, vocal stem, podcast, or spoken word</div>
+    </div>
+
     <div id="drop">
-      <h3>Drop a voice recording or vocal stem</h3>
-      <p>WAV, MP3, FLAC, OGG, M4A · up to 200 MB / 60 min · deleted after 48 hours</p>
+      <h3 id="dropTitle">Drop a voice recording</h3>
+      <p id="dropDesc">WAV, MP3, FLAC, OGG, M4A &middot; up to 200 MB</p>
     </div>
     <input type="file" id="file" accept=".wav,.mp3,.flac,.ogg,.m4a"/>
 
-    <div class="guide">
-      <div class="guide-card">
-        <h4>Best results</h4>
-        <ul>
-          <li><span class="good-tag">Isolated vocals / acapellas</span></li>
-          <li><span class="good-tag">Speech recordings, podcasts</span></li>
-          <li><span class="ok-tag">Vocal stems from a mix</span></li>
-          <li><span class="dim-tag">Full songs (voice is protected, but output is 16 kHz mono)</span></li>
-        </ul>
-      </div>
-      <div class="guide-card">
-        <h4>Good to know</h4>
-        <p>The protection targets the <strong>speaker identity frequencies</strong> that cloning
-        models read — the same bands used by tools like XTTS, RVC, and SoVITS.
-        Audio is analysed at 16 kHz mono (what these models use internally), so
-        isolated voice tracks give the cleanest results.
-        The perturbation is typically ~1% of peak amplitude — inaudible to humans,
-        devastating to AI.</p>
+    <div class="or-line">or</div>
+    <div class="actions" id="quickActions">
+      <button class="btn-ghost" id="trySample">Try with a sample voice</button>
+      <button class="btn-ghost" id="recordBtn">Record live</button>
+    </div>
+
+    <div id="recordUI" hidden>
+      <div class="rec-ui">
+        <span class="rec-dot"></span>
+        <span class="rec-time" id="recTime">0:00</span>
+        <span class="rec-max">/ 5:00</span>
+        <button class="btn-ghost" id="stopRec" style="margin-left:8px">Stop</button>
       </div>
     </div>
 
-    <div class="how">
-      <div class="how-step"><div class="num">1</div><p><strong>Upload</strong> your voice audio</p></div>
-      <div class="how-step"><div class="num">2</div><p>We <strong>weave</strong> an adversarial thread into the speaker-identity bands</p></div>
-      <div class="how-step"><div class="num">3</div><p><strong>Download</strong> your protected file + a proof-of-protection receipt</p></div>
+    <div class="time-note" id="timeNote">
+      Processing takes roughly <strong>one minute per minute of audio</strong>.
+      A 5-minute clip takes about 3 minutes; a 15-minute recording about 10.
     </div>
 
-    <div class="time-est">
-      <strong>Processing time depends on length.</strong> The attack runs 200 gradient-descent
-      iterations over each 60-second chunk of audio on a GPU. Longer files take proportionally longer.
-      <div class="time-grid">
-        <div class="tg"><div class="dur">30 sec</div><div class="est">~30s</div></div>
-        <div class="tg"><div class="dur">5 min</div><div class="est">~3 min</div></div>
-        <div class="tg"><div class="dur">15 min</div><div class="est">~10 min</div></div>
-        <div class="tg"><div class="dur">1 hour</div><div class="est">~40 min</div></div>
-      </div>
-    </div>
-
-    <div id="stage">
-      <canvas id="thread" width="1280" height="260"></canvas>
-      <div class="stage-label" id="stageLabel">weaving</div>
-      <div class="bar"><i id="bar"></i></div>
-      <div class="proc-detail">
-        <div class="proc-timer" id="procTimer"></div>
-        <div class="proc-fact" id="procFact">
-          <div class="proc-fact-label">What's happening</div>
-          <span id="procFactText"></span>
-        </div>
-      </div>
-    </div>
     <div class="err" id="err"></div>
   </div>
 
+  <div id="recentSection" hidden>
+    <hr class="tl">
+    <div class="recent">
+      <div class="sec-title">Recent protections</div>
+      <div id="recentList"></div>
+    </div>
+  </div>
+
+  <div id="stage">
+    <canvas id="thread" width="1280" height="260"></canvas>
+    <div class="stage-label" id="stageLabel">weaving</div>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="proc-detail">
+      <div class="proc-timer" id="procTimer"></div>
+      <div class="proc-fact" id="procFact">
+        <div class="proc-fact-label">What's happening</div>
+        <span id="procFactText"></span>
+      </div>
+    </div>
+  </div>
+
   <div id="results" style="display:none">
+    <hr class="tl">
+
     <details class="results-guide" open>
       <summary>How to read your results</summary>
       <div class="guide-body">
-        <div class="guide-item">
-          <h5>The two verdict cards</h5>
-          <p>The left card shows <strong>SNR</strong> (signal-to-noise ratio) — how much the audio changed
-          from a human perspective. Above 20 dB the perturbation is imperceptible.
-          The right card shows <strong>speaker similarity</strong> — whether a cloning AI still
-          recognises the voice. Below 0.25 cloning fails; negative means the AI
-          reconstructs a completely different person.</p>
-        </div>
-        <div class="guide-item">
-          <h5>A/B comparison</h5>
-          <p>Play both clips and try to hear a difference — you shouldn't. The waveforms
-          look identical because the perturbation is ~1% of peak amplitude. The green
-          "thread" waveform below is the perturbation alone, amplified so you can see
-          its shape.</p>
-        </div>
-        <div class="guide-item">
-          <h5>Spectrograms</h5>
-          <p>Frequency over time. The low and mid bands (speech content) are untouched — that's
-          why it sounds the same. The perturbation concentrates in the speaker-identity bands
-          that cloning models read. The third spectrogram isolates the thread itself.</p>
-        </div>
-        <div class="guide-item">
-          <h5>Measurements table</h5>
-          <p><strong>SNR</strong> &gt; 20 dB = imperceptible change.
-          <strong>PESQ</strong> = perceptual quality score.
-          <strong>STOI</strong> &gt; 0.90 = fully intelligible speech.
-          <strong>Speaker similarity</strong> &lt; 0.25 = cloning fails.
-          Green "pass" means the metric is in the safe range.</p>
-        </div>
+        <p>The two cards below show the two things that matter. <strong>SNR</strong> (signal-to-noise ratio) tells you
+        how much the audio changed from a human perspective &mdash; above 20 dB the perturbation is imperceptible.
+        <strong>Speaker similarity</strong> tells you whether a cloning AI still recognises the voice &mdash; below 0.25
+        cloning fails; negative means the AI reconstructs a completely different person.</p>
+        <p>Play both clips in the A/B comparison and try to hear a difference &mdash; you shouldn't. The waveforms
+        look identical because the perturbation is ~1% of peak amplitude. The spectrograms show that phonetic
+        content (low/mid bands) is untouched &mdash; the thread concentrates in the speaker-identity bands.</p>
+        <p><strong>SNR</strong> &gt; 20 dB = imperceptible.
+        <strong>PESQ</strong> = perceptual quality score.
+        <strong>STOI</strong> &gt; 0.90 = fully intelligible.
+        <strong>Speaker similarity</strong> &lt; 0.25 = cloning fails.</p>
       </div>
     </details>
 
     <div class="verdicts">
       <div class="v ok" id="vQuality">
         <div class="k">What you hear</div>
-        <div class="n" id="qSnr">—</div>
+        <div class="n" id="qSnr">&mdash;</div>
         <div class="d" id="qDesc">signal-to-noise ratio</div>
       </div>
       <div class="v hit" id="vAi">
         <div class="k">What the cloning AI hears</div>
-        <div class="n" id="aSim">—</div>
+        <div class="n" id="aSim">&mdash;</div>
         <div class="d" id="aDesc">speaker identity match</div>
       </div>
     </div>
 
-    <div class="panel">
-      <h2>Listen — A/B</h2>
+    <div class="rpanel">
+      <h2 class="sec">Listen &mdash; A/B</h2>
       <div class="note" style="margin-top:0;margin-bottom:14px">
         Play both clips and try to hear a difference. Audio streams as MP3 for fast playback;
         the download button gives you the full-quality WAV.</div>
@@ -263,292 +292,462 @@
       <canvas class="wave" id="wPert" style="margin-top:8px"></canvas>
     </div>
 
-    <div class="panel">
-      <h2>What changed — spectrograms</h2>
+    <div class="rpanel">
+      <h2 class="sec">What changed &mdash; spectrograms</h2>
       <div class="ab">
-        <img class="spec" id="specO"/>
-        <img class="spec" id="specP"/>
+        <img class="spec" id="specO" alt="Original spectrogram"/>
+        <img class="spec" id="specP" alt="Protected spectrogram"/>
       </div>
-      <img class="spec" id="specD" style="margin-top:14px"/>
-      <div class="note">Phonetic structure (low/mid bands) is preserved — that is why it sounds the same.
+      <img class="spec" id="specD" style="margin-top:14px" alt="Perturbation spectrogram"/>
+      <div class="note">Phonetic structure (low/mid bands) is preserved &mdash; that is why it sounds the same.
         The woven thread sits in the speaker-identity bands the cloning model reads.</div>
     </div>
 
-    <div class="panel">
-      <h2>Measurements</h2>
+    <div class="rpanel">
+      <h2 class="sec">Measurements</h2>
       <table id="mtable"></table>
       <div class="note">SNR, PESQ and STOI measure whether a <em>human</em> notices.
-        Speaker similarity measures whether an <em>AI</em> still recognises the voice —
-        below 0.25 cloning fails; negative means it reconstructs a different identity entirely.</div>
+        Speaker similarity measures whether an <em>AI</em> still recognises the voice.</div>
     </div>
 
-    <div class="panel">
-      <h2>Proof of protection</h2>
+    <div class="rpanel">
+      <h2 class="sec">Proof of protection</h2>
       <pre id="receipt"></pre>
       <div class="row">
         <a class="btn" id="dl" download>Download protected audio</a>
-        <button class="btn ghost" id="dlReceipt">Download receipt</button>
-        <button class="btn ghost" id="again">Protect another</button>
+        <button class="btn-ghost" id="dlReceipt">Download receipt</button>
+        <button class="btn-ghost" id="again">Protect another</button>
       </div>
     </div>
   </div>
 </div>
 
 <script>
+/* ── constants ── */
+const MAX_FILE_BYTES = 200 * 1024 * 1024;
+const MAX_RECORD_S = 300;
+const VALID_EXTS = new Set(['.wav','.mp3','.flac','.ogg','.m4a','.webm']);
+const MODE_HINTS = {
+  vocals:'Isolated voice, acapella, vocal stem, podcast, or spoken word',
+  full_mix:'Complete song or mix with vocals. Output is 16 kHz mono.',
+  instrumental:'Beats or instrumentals. Uses enhanced psychoacoustic masking.'
+};
+const MODE_DROP = {
+  vocals:{t:'Drop a voice recording',d:'WAV, MP3, FLAC, OGG, M4A · up to 200 MB'},
+  full_mix:{t:'Drop a song or mix',d:'WAV, MP3, FLAC, OGG, M4A · up to 200 MB'},
+  instrumental:{t:'Drop an instrumental',d:'WAV, MP3, FLAC, OGG, M4A · up to 200 MB'}
+};
+
+/* ── dom helpers ── */
 const $ = s => document.querySelector(s);
-let JOB = null, timer = null, threadAnim = null, factTimer = null, clockTimer = null;
+const $$ = s => document.querySelectorAll(s);
+
+/* ── state ── */
+let JOB = null, JOB_FILENAME = '';
+let timer = null, threadAnim = null, factTimer = null, clockTimer = null;
 let uploadStart = 0;
+let mediaRecorder = null, recordingStream = null, recordTimer = null, recordStart = 0;
 
-/* ---------- processing facts ---------- */
-const FACTS = [
-  {stage:'all', text:'Voice cloning models extract a <strong>192-dimensional voiceprint</strong> from audio. Silsila makes that voiceprint point to a completely different person.'},
-  {stage:'all', text:'Each iteration uses <strong>Projected Gradient Descent</strong> (PGD) — the same optimisation technique used in AI safety research — to refine the adversarial thread.'},
-  {stage:'all', text:'The perturbation targets <strong>speaker-identity frequencies</strong> while preserving phonetic content. That is why you can still understand every word.'},
-  {stage:'all', text:'The thread is typically <strong>~1% of peak amplitude</strong> — far below human hearing threshold, but it completely rewires how a neural network reads the voice.'},
-  {stage:'all', text:'Long audio is processed in <strong>overlapping 60-second chunks</strong> with crossfaded perturbations at the seams, so there are no audible clicks or gaps.'},
-  {stage:'all', text:'Speaker similarity below <strong>0.25</strong> means cloning fails. Silsila typically achieves <strong>-0.95</strong> — the AI thinks it heard a completely different person.'},
-  {stage:'all', text:'The attack runs <strong>four loss surfaces simultaneously</strong>: embedding disruption, mel-spectrogram disruption, KL divergence toward noise, and psychoacoustic masking.'},
-  {stage:'all', text:'Voice cloning tools like <strong>XTTS, RVC, and SoVITS</strong> all operate at 16 kHz internally. The protection is computed at that exact frequency — meeting the AI on its own ground.'},
-  {stage:'all', text:'The adversarial thread is <strong>mathematically optimised</strong> to sit below the psychoacoustic masking threshold — frequencies your ear already ignores.'},
-  {stage:'all', text:'After protection, we run <strong>four independent measurements</strong>: SNR (loudness of the change), PESQ (perceptual quality), STOI (intelligibility), and speaker similarity (identity match).'},
-  {stage:'weaving', text:'Right now the GPU is running gradient descent — computing how to <strong>minimally perturb</strong> the audio so that a cloning model reads a different identity.'},
-  {stage:'measuring', text:'The thread is woven. Now we are <strong>measuring the damage</strong> — computing how much the AI\'s perception changed vs. how little a human would notice.'},
-];
-let factIdx = 0;
-
-function rotateFact(stage){
-  const pool = FACTS.filter(f => f.stage === 'all' || f.stage === stage);
-  if(!pool.length) return;
-  factIdx = (factIdx + 1) % pool.length;
-  const el = $('#procFactText');
-  el.style.opacity = '0';
-  setTimeout(()=>{
-    el.innerHTML = pool[factIdx].text;
-    el.style.opacity = '1';
-  }, 300);
-}
-
-function startFacts(){
-  factIdx = -1;
-  rotateFact('all');
-  factTimer = setInterval(()=> rotateFact(currentStage()), 8000);
-}
-function stopFacts(){ clearInterval(factTimer); }
-function currentStage(){
-  const t = $('#stageLabel').textContent || '';
-  if(t.includes('weav') || t.includes('chunk')) return 'weaving';
-  if(t.includes('measur') || t.includes('render')) return 'measuring';
-  return 'all';
-}
-
-/* ---------- elapsed / eta ---------- */
-function fmtTime(s){
-  s = Math.round(s);
-  if(s < 60) return s + 's';
-  const m = Math.floor(s/60), ss = s % 60;
-  return m + ':' + String(ss).padStart(2,'0');
-}
-
-function startClock(){
-  uploadStart = Date.now();
-  updateClock();
-  clockTimer = setInterval(updateClock, 1000);
-}
-function stopClock(){ clearInterval(clockTimer); }
-
-function updateClock(){
-  const el = $('#procTimer');
-  const elapsed = (Date.now() - uploadStart) / 1000;
-  const prog = parseFloat($('#bar').style.width) / 100 || 0;
-  let txt = '<span>' + fmtTime(elapsed) + '</span> elapsed';
-  if(prog > 0.08 && prog < 0.95){
-    const total = elapsed / prog;
-    const remain = total * (1 - prog);
-    txt += ' · ~<span>' + fmtTime(remain) + '</span> remaining';
+/* ── grain texture ── */
+(function initGrain(){
+  const c = document.createElement('canvas');
+  c.width = 200; c.height = 200;
+  const ctx = c.getContext('2d');
+  const d = ctx.createImageData(200,200);
+  for(let i=0;i<d.data.length;i+=4){
+    const v = Math.random()*255;
+    d.data[i]=d.data[i+1]=d.data[i+2]=v; d.data[i+3]=255;
   }
-  el.innerHTML = txt;
-}
+  ctx.putImageData(d,0,0);
+  const el = $('#grain');
+  el.style.backgroundImage = `url(${c.toDataURL()})`;
+  el.style.backgroundSize = '200px';
+})();
 
-/* ---------- health ---------- */
+/* ── mode selector ── */
+function getMode(){
+  const checked = document.querySelector('input[name=mode]:checked');
+  return checked ? checked.value : 'vocals';
+}
+function updateModeUI(){
+  const m = getMode();
+  $('#modeHint').textContent = MODE_HINTS[m] || '';
+  const dd = MODE_DROP[m] || MODE_DROP.vocals;
+  $('#dropTitle').textContent = dd.t;
+  $('#dropDesc').textContent = dd.d;
+}
+$$('input[name=mode]').forEach(r => r.addEventListener('change', updateModeUI));
+
+/* ── health ── */
 async function health(){
   try{
     const h = await (await fetch('/api/health')).json();
     $('#health').textContent = h.ready
       ? `engine ready · ${h.gpu || h.device}`
-      : (h.error ? 'engine error: ' + h.error : 'engine warming up…');
-    if(!h.ready && !h.error) setTimeout(health, 1500);
+      : (h.error ? 'engine error: '+h.error : 'engine warming up…');
+    if(!h.ready && !h.error) setTimeout(health,1500);
   }catch(e){ $('#health').textContent = 'server unreachable'; }
 }
 health();
 
-/* ---------- upload ---------- */
+/* ── file validation ── */
+function validateFile(f){
+  if(f.size > MAX_FILE_BYTES){
+    return `File is ${(f.size/1024/1024).toFixed(0)} MB — maximum is 200 MB.`;
+  }
+  const ext = '.'+f.name.split('.').pop().toLowerCase();
+  if(!VALID_EXTS.has(ext) && ext !== '.webm'){
+    return `Unsupported format (${ext}). Use WAV, MP3, FLAC, OGG, or M4A.`;
+  }
+  return null;
+}
+
+/* ── upload ── */
 const drop = $('#drop'), fileInput = $('#file');
 drop.onclick = () => fileInput.click();
 drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
 drop.ondragleave = () => drop.classList.remove('over');
-drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over');
-  if(e.dataTransfer.files[0]) upload(e.dataTransfer.files[0]); };
-fileInput.onchange = e => { if(e.target.files[0]) upload(e.target.files[0]); };
+drop.ondrop = e => {
+  e.preventDefault(); drop.classList.remove('over');
+  if(e.dataTransfer.files[0]) startUpload(e.dataTransfer.files[0]);
+};
+fileInput.onchange = e => { if(e.target.files[0]) startUpload(e.target.files[0]); };
+
+function startUpload(f){
+  const err = validateFile(f);
+  if(err){ $('#err').textContent = err; return; }
+  JOB_FILENAME = f.name;
+  upload(f);
+}
 
 async function upload(f){
   $('#err').textContent = '';
+  showProcessing();
+  const fd = new FormData();
+  fd.append('file', f);
+  fd.append('mode', getMode());
+  try{
+    const r = await fetch('/api/protect', {method:'POST', body:fd});
+    if(!r.ok) throw new Error((await r.json()).detail || r.statusText);
+    JOB = (await r.json()).job_id;
+    timer = setInterval(poll, 600);
+  }catch(e){ fail(e.message); }
+}
+
+/* ── try sample ── */
+$('#trySample').onclick = async ()=>{
+  $('#err').textContent = '';
+  JOB_FILENAME = 'sample_voice.wav';
+  showProcessing();
+  try{
+    const r = await fetch(`/api/protect-sample?mode=${getMode()}`, {method:'POST'});
+    if(!r.ok) throw new Error((await r.json()).detail || r.statusText);
+    JOB = (await r.json()).job_id;
+    timer = setInterval(poll, 600);
+  }catch(e){ fail(e.message); }
+};
+
+/* ── recording ── */
+function checkRecordingSupport(){
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    $('#recordBtn').style.display = 'none';
+  }
+}
+checkRecordingSupport();
+
+$('#recordBtn').onclick = async ()=>{
+  try{
+    recordingStream = await navigator.mediaDevices.getUserMedia({audio:true});
+  }catch(e){
+    $('#err').textContent = 'Microphone access denied. Check your browser permissions.';
+    return;
+  }
+  const chunks = [];
+  mediaRecorder = new MediaRecorder(recordingStream);
+  mediaRecorder.ondataavailable = e => chunks.push(e.data);
+  mediaRecorder.onstop = async ()=>{
+    recordingStream.getTracks().forEach(t => t.stop());
+    recordingStream = null;
+    clearInterval(recordTimer);
+    $('#recordUI').hidden = true;
+    $('#quickActions').hidden = false;
+    const blob = new Blob(chunks, {type: mediaRecorder.mimeType});
+    try{
+      const wavBlob = await blobToWav(blob);
+      JOB_FILENAME = 'recording.wav';
+      const file = new File([wavBlob], 'recording.wav', {type:'audio/wav'});
+      upload(file);
+    }catch(e){
+      $('#err').textContent = 'Could not process recording: '+e.message;
+    }
+  };
+  mediaRecorder.start();
+  recordStart = Date.now();
+  $('#quickActions').hidden = true;
+  $('#recordUI').hidden = false;
+  updateRecTimer();
+  recordTimer = setInterval(()=>{
+    const elapsed = (Date.now() - recordStart) / 1000;
+    if(elapsed >= MAX_RECORD_S){
+      mediaRecorder.stop();
+      return;
+    }
+    updateRecTimer();
+  }, 500);
+};
+
+function updateRecTimer(){
+  const s = Math.floor((Date.now() - recordStart) / 1000);
+  const m = Math.floor(s/60), ss = s%60;
+  $('#recTime').textContent = m+':'+String(ss).padStart(2,'0');
+}
+
+$('#stopRec').onclick = ()=>{
+  if(mediaRecorder && mediaRecorder.state === 'recording') mediaRecorder.stop();
+};
+
+/* wav encoder */
+function writeStr(view, off, s){ for(let i=0;i<s.length;i++) view.setUint8(off+i, s.charCodeAt(i)); }
+function encodeWav(samples, sr){
+  const buf = new ArrayBuffer(44 + samples.length*2);
+  const v = new DataView(buf);
+  writeStr(v,0,'RIFF'); v.setUint32(4,36+samples.length*2,true);
+  writeStr(v,8,'WAVE'); writeStr(v,12,'fmt ');
+  v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
+  v.setUint32(24,sr,true); v.setUint32(28,sr*2,true);
+  v.setUint16(32,2,true); v.setUint16(34,16,true);
+  writeStr(v,36,'data'); v.setUint32(40,samples.length*2,true);
+  for(let i=0;i<samples.length;i++){
+    const s = Math.max(-1,Math.min(1,samples[i]));
+    v.setInt16(44+i*2, s<0?s*0x8000:s*0x7FFF, true);
+  }
+  return new Blob([buf],{type:'audio/wav'});
+}
+async function blobToWav(blob){
+  const ctx = new (window.AudioContext||window.webkitAudioContext)();
+  const ab = await blob.arrayBuffer();
+  const audio = await ctx.decodeAudioData(ab);
+  ctx.close();
+  return encodeWav(audio.getChannelData(0), audio.sampleRate);
+}
+
+/* ── processing state ── */
+function showProcessing(){
   $('#bar').style.width = '0%';
   $('#stageLabel').textContent = 'uploading';
   $('#procTimer').innerHTML = '';
   JOB = null;
   clearInterval(timer);
   $('#results').style.display = 'none';
-  drop.style.display = 'none';
-  document.querySelectorAll('.guide,.how,.time-est').forEach(e=>e.style.display='none');
+  $('#uploadSection').hidden = true;
+  $('#introText').hidden = true;
+  $('#recentSection').hidden = true;
   $('#stage').style.display = 'block';
-  startThread();
-  startClock();
-  startFacts();
-  const fd = new FormData(); fd.append('file', f);
-  try{
-    const r = await fetch('/api/protect', {method:'POST', body:fd});
-    if(!r.ok){ throw new Error((await r.json()).detail || r.statusText); }
-    JOB = (await r.json()).job_id;
-    timer = setInterval(poll, 600);
-  }catch(e){ fail(e.message); }
+  startThread(); startClock(); startFacts();
 }
 
 function fail(msg){
   clearInterval(timer); stopThread(); stopClock(); stopFacts();
-  $('#stage').style.display='none'; drop.style.display='block';
-  document.querySelectorAll('.guide,.how,.time-est').forEach(e=>e.style.display='');
+  $('#stage').style.display = 'none';
+  $('#uploadSection').hidden = false;
+  $('#introText').hidden = false;
+  renderRecent();
   $('#err').textContent = msg;
 }
 
-async function poll(){
-  const j = await (await fetch('/api/jobs/'+JOB)).json();
-  $('#bar').style.width = Math.round((j.progress||0)*100) + '%';
-
-  // build a rich stage label
-  let label = j.stage || j.status;
-  if(j.step != null && j.total_steps){
-    label += ' · iteration ' + j.step + ' / ' + j.total_steps;
-  }
-  if(j.duration_s && j.duration_s > 60 && j.stage && j.stage.includes('weav')){
-    const chunks = Math.ceil(j.duration_s / 60);
-    const doneChunks = Math.max(0, Math.round((j.progress - 0.10) / 0.75 * chunks));
-    label += ' · chunk ' + Math.min(doneChunks + 1, chunks) + ' / ' + chunks;
-  }
-  $('#stageLabel').textContent = label;
-
-  if(j.status === 'error'){ fail(j.error); }
-  if(j.status === 'done'){ clearInterval(timer); render(); }
+function resetToUpload(){
+  $('#results').style.display = 'none';
+  $('#uploadSection').hidden = false;
+  $('#introText').hidden = false;
+  renderRecent();
+  fileInput.value = '';
+  window.scrollTo({top:0, behavior:'smooth'});
 }
 
-/* ---------- thread animation ---------- */
+/* ── polling ── */
+async function poll(){
+  try{
+    const j = await (await fetch('/api/jobs/'+JOB)).json();
+    $('#bar').style.width = Math.round((j.progress||0)*100)+'%';
+    let label = j.stage || j.status;
+    if(j.step != null && j.total_steps){
+      label += ' · iteration '+j.step+' / '+j.total_steps;
+    }
+    if(j.duration_s && j.duration_s > 60 && j.stage && j.stage.includes('weav')){
+      const chunks = Math.ceil(j.duration_s / 60);
+      const doneChunks = Math.max(0, Math.round((j.progress - 0.10) / 0.75 * chunks));
+      label += ' · chunk '+Math.min(doneChunks+1,chunks)+' / '+chunks;
+    }
+    $('#stageLabel').textContent = label;
+    if(j.status === 'error') fail(j.error);
+    if(j.status === 'done'){ clearInterval(timer); render(); }
+  }catch(e){}
+}
+
+/* ── thread animation ── */
 function startThread(){
   const c = $('#thread'), x = c.getContext('2d');
   let t = 0;
   threadAnim = setInterval(()=>{
     t += 0.045;
     x.clearRect(0,0,c.width,c.height);
-    const prog = parseFloat($('#bar').style.width) / 100 || 0;
-    for(let s=0; s<3; s++){
+    const prog = parseFloat($('#bar').style.width)/100 || 0;
+    for(let s=0;s<3;s++){
       x.beginPath();
-      x.strokeStyle = s===1 ? '#c9a227' : 'rgba(201,162,39,.32)';
-      x.lineWidth = s===1 ? 2.2 : 1.2;
+      x.strokeStyle = s===1?'#c49a20':'rgba(196,154,32,.32)';
+      x.lineWidth = s===1?2.2:1.2;
       for(let i=0;i<=c.width;i+=4){
         const p = i/c.width;
-        const chaos = Math.sin(p*Math.PI) * (1-prog) * 46;
+        const chaos = Math.sin(p*Math.PI)*(1-prog)*46;
         const y = c.height/2
-          + Math.sin(p*7 + t + s*2.1) * (16 + chaos)
-          + Math.sin(p*23 - t*1.7 + s) * chaos*0.5;
+          + Math.sin(p*7+t+s*2.1)*(16+chaos)
+          + Math.sin(p*23-t*1.7+s)*chaos*0.5;
         i ? x.lineTo(i,y) : x.moveTo(i,y);
       }
       x.stroke();
     }
-  }, 33);
+  },33);
 }
 function stopThread(){ clearInterval(threadAnim); }
 
-/* ---------- audio loading ---------- */
-function hookAudioLoading(audioEl, labelEl){
-  labelEl.textContent = '';
-  audioEl.addEventListener('loadstart', ()=> labelEl.textContent = 'loading audio…');
-  audioEl.addEventListener('canplay', ()=> labelEl.textContent = '');
-  audioEl.addEventListener('waiting', ()=> labelEl.textContent = 'buffering…');
-  audioEl.addEventListener('playing', ()=> labelEl.textContent = '');
-  audioEl.addEventListener('error', ()=> labelEl.textContent = 'audio failed to load');
+/* ── processing facts ── */
+const FACTS = [
+  {s:'all', t:'Voice cloning models extract a <strong>192-dimensional voiceprint</strong> from audio. Silsila makes that voiceprint point to a completely different person.'},
+  {s:'all', t:'Each iteration uses <strong>Projected Gradient Descent</strong> (PGD) — the same optimisation technique used in AI safety research — to refine the adversarial thread.'},
+  {s:'all', t:'The perturbation targets <strong>speaker-identity frequencies</strong> while preserving phonetic content. That is why you can still understand every word.'},
+  {s:'all', t:'The thread is typically <strong>~1% of peak amplitude</strong> — far below human hearing threshold, but it completely rewires how a neural network reads the voice.'},
+  {s:'all', t:'Long audio is processed in <strong>overlapping 60-second chunks</strong> with crossfaded perturbations at the seams, so there are no audible clicks or gaps.'},
+  {s:'all', t:'Speaker similarity below <strong>0.25</strong> means cloning fails. Silsila typically achieves <strong>−0.95</strong> — the AI thinks it heard a completely different person.'},
+  {s:'all', t:'The attack runs <strong>four loss surfaces simultaneously</strong>: embedding disruption, mel-spectrogram disruption, KL divergence toward noise, and psychoacoustic masking.'},
+  {s:'all', t:'Voice cloning tools like <strong>XTTS, RVC, and SoVITS</strong> all operate at 16 kHz internally. The protection is computed at that exact frequency — meeting the AI on its own ground.'},
+  {s:'all', t:'The adversarial thread is <strong>mathematically optimised</strong> to sit below the psychoacoustic masking threshold — frequencies your ear already ignores.'},
+  {s:'all', t:'After protection, we run <strong>four independent measurements</strong>: SNR (loudness of the change), PESQ (perceptual quality), STOI (intelligibility), and speaker similarity (identity match).'},
+  {s:'weaving', t:'Right now the GPU is running gradient descent — computing how to <strong>minimally perturb</strong> the audio so that a cloning model reads a different identity.'},
+  {s:'measuring', t:'The thread is woven. Now we are <strong>measuring the damage</strong> — computing how much the AI’s perception changed vs. how little a human would notice.'},
+];
+let factIdx = 0;
+
+function currentStage(){
+  const t = ($('#stageLabel').textContent || '').toLowerCase();
+  if(t.includes('weav')||t.includes('chunk')) return 'weaving';
+  if(t.includes('measur')||t.includes('render')) return 'measuring';
+  return 'all';
+}
+function rotateFact(stage){
+  const pool = FACTS.filter(f => f.s==='all' || f.s===stage);
+  if(!pool.length) return;
+  factIdx = (factIdx+1) % pool.length;
+  const el = $('#procFactText');
+  el.style.opacity = '0';
+  setTimeout(()=>{ el.innerHTML = pool[factIdx].t; el.style.opacity='1'; },300);
+}
+function startFacts(){ factIdx=-1; rotateFact('all'); factTimer=setInterval(()=>rotateFact(currentStage()),8000); }
+function stopFacts(){ clearInterval(factTimer); }
+
+/* ── clock ── */
+function fmtTime(s){
+  s=Math.round(s);
+  if(s<60) return s+'s';
+  return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+}
+function startClock(){ uploadStart=Date.now(); updateClock(); clockTimer=setInterval(updateClock,1000); }
+function stopClock(){ clearInterval(clockTimer); }
+function updateClock(){
+  const el=$('#procTimer'), elapsed=(Date.now()-uploadStart)/1000;
+  const prog=parseFloat($('#bar').style.width)/100||0;
+  let txt='<span>'+fmtTime(elapsed)+'</span> elapsed';
+  if(prog>.08&&prog<.95){
+    const remain=elapsed/prog*(1-prog);
+    txt+=' · ~<span>'+fmtTime(remain)+'</span> remaining';
+  }
+  el.innerHTML=txt;
 }
 
-/* ---------- render results ---------- */
+/* ── audio loading ── */
+function hookAudioLoading(audioEl, labelEl){
+  labelEl.textContent='';
+  audioEl.addEventListener('loadstart',()=>labelEl.textContent='loading audio…');
+  audioEl.addEventListener('canplay',()=>labelEl.textContent='');
+  audioEl.addEventListener('waiting',()=>labelEl.textContent='buffering…');
+  audioEl.addEventListener('playing',()=>labelEl.textContent='');
+  audioEl.addEventListener('error',()=>labelEl.textContent='audio failed to load');
+}
+
+/* ── waveforms ── */
 function drawWave(canvas, env, color, normalize){
-  const c = canvas, x = c.getContext('2d');
-  const W = c.width = c.offsetWidth * 2, H = c.height = c.offsetHeight * 2;
+  const c=canvas, x=c.getContext('2d');
+  const W=c.width=c.offsetWidth*2, H=c.height=c.offsetHeight*2;
   x.clearRect(0,0,W,H);
-  if(!env || !env.length) return 1;
-  let gain = 1;
+  if(!env||!env.length) return 1;
+  let gain=1;
   if(normalize){
-    let peak = 0;
-    for(const mm of env) peak = Math.max(peak, Math.abs(mm[0]), Math.abs(mm[1]));
-    gain = peak > 1e-9 ? 0.92/peak : 1;
+    let peak=0;
+    for(const mm of env) peak=Math.max(peak,Math.abs(mm[0]),Math.abs(mm[1]));
+    gain=peak>1e-9?.92/peak:1;
   }
-  const mid = H/2, step = W/env.length;
-  x.strokeStyle = color; x.lineWidth = 1;
+  const mid=H/2, step=W/env.length;
+  x.strokeStyle=color; x.lineWidth=1;
   env.forEach((mm,i)=>{
-    const px = i*step;
+    const px=i*step;
     x.beginPath();
-    x.moveTo(px, mid - Math.max(-1,Math.min(1, mm[1]*gain))*mid);
-    x.lineTo(px, mid - Math.max(-1,Math.min(1, mm[0]*gain))*mid);
+    x.moveTo(px, mid-Math.max(-1,Math.min(1,mm[1]*gain))*mid);
+    x.lineTo(px, mid-Math.max(-1,Math.min(1,mm[0]*gain))*mid);
     x.stroke();
   });
   return gain;
 }
-
 function drawWaveforms(a){
-  drawWave($('#wOrig'), a.waveform_original, '#8b8378');
-  drawWave($('#wProt'), a.waveform_protected, '#c9a227');
-  const gain = drawWave($('#wPert'), a.waveform_perturbation, '#5fb87a', true);
+  drawWave($('#wOrig'), a.waveform_original, '#8a8074');
+  drawWave($('#wProt'), a.waveform_protected, '#c49a20');
+  const gain = drawWave($('#wPert'), a.waveform_perturbation, '#5cb876', true);
   $('#pertNote').innerHTML =
     `The thread itself — the perturbation alone, amplified <b>${Math.round(gain)}x</b> `
-    + `to be visible at all. At true scale it is the flat line between the two waveforms above: `
-    + `peak ${a.perturbation_peak} (${(a.perturbation_peak*100).toFixed(1)}% of full scale), `
-    + `RMS ${a.perturbation_rms}.`;
+    +`to be visible at all. At true scale it is the flat line between the two waveforms above: `
+    +`peak ${a.perturbation_peak} (${(a.perturbation_peak*100).toFixed(1)}% of full scale), `
+    +`RMS ${a.perturbation_rms}.`;
 }
 
+/* ── render results ── */
 async function render(){
   stopThread(); stopClock(); stopFacts();
   const d = await (await fetch(`/api/jobs/${JOB}/analysis`)).json();
-  const m = d.metrics, a = d.analysis, r = d.receipt;
+  const m=d.metrics, a=d.analysis, r=d.receipt;
 
-  $('#stage').style.display='none'; drop.style.display='block';
-  document.querySelectorAll('.guide,.how,.time-est').forEach(e=>e.style.display='');
+  $('#stage').style.display='none';
+  $('#uploadSection').hidden = false;
+  $('#introText').hidden = false;
   $('#results').style.display='block';
 
-  // headline verdicts
+  saveRecent(JOB, JOB_FILENAME, getMode(), m);
+
+  /* headline verdicts */
   $('#qSnr').textContent = m.snr!=null ? m.snr.toFixed(1)+' dB' : '—';
-  $('#qDesc').textContent = (m.snr>20?'imperceptible — ':'') +
+  $('#qDesc').textContent = (m.snr>20?'imperceptible — ':'')+
     'perturbation is ~'+(a.perturbation_peak*100).toFixed(1)+'% of peak amplitude';
-  const sim = m.speaker_similarity;
+  const sim=m.speaker_similarity;
   $('#aSim').textContent = sim!=null ? sim.toFixed(3) : '—';
   $('#aDesc').textContent = sim==null ? '' :
-    sim < 0 ? 'opposite identity — the clone would be a different person'
-    : sim < 0.25 ? 'below cloning threshold — voice cloning fails'
+    sim<0 ? 'opposite identity — the clone would be a different person'
+    : sim<0.25 ? 'below cloning threshold — voice cloning fails'
     : 'still recognisable — protection weak on this file';
-  $('#vAi').className = 'v ' + (sim!=null && sim<0.25 ? 'hit' : '');
+  $('#vAi').className = 'v '+(sim!=null&&sim<0.25?'hit':'');
 
-  // audio with loading indicators
+  /* audio */
   hookAudioLoading($('#audOrig'), $('#loadOrig'));
   hookAudioLoading($('#audProt'), $('#loadProt'));
   $('#audOrig').src = `/api/jobs/${JOB}/audio/original?format=mp3`;
   $('#audProt').src = `/api/jobs/${JOB}/audio/protected?format=mp3`;
   $('#dl').href     = `/api/jobs/${JOB}/audio/protected`;
 
-  // waveforms
   drawWaveforms(a);
-  window.onresize = () => drawWaveforms(a);
+  window.onresize = ()=>drawWaveforms(a);
 
-  // spectrograms
+  /* spectrograms */
   $('#specO').src = a.spec_original;
   $('#specP').src = a.spec_protected;
   $('#specD').src = a.spec_perturbation;
 
-  // metrics table
+  /* metrics table */
   const rows = [
     ['SNR', m.snr, 'dB', v=>v>20, '> 20 dB = imperceptible'],
     ['PESQ', m.pesq, '', v=>v>1.5, 'perceptual quality'],
@@ -556,25 +755,110 @@ async function render(){
     ['Speaker similarity', m.speaker_similarity, '', v=>v<0.25, '< 0.25 = cloning fails'],
   ];
   $('#mtable').innerHTML =
-    '<tr><th>Measure</th><th>Value</th><th>Meaning</th><th></th></tr>' +
+    '<tr><th>Measure</th><th>Value</th><th>Meaning</th><th></th></tr>'+
     rows.map(([k,v,u,ok,desc])=>{
       if(v==null) return `<tr><td>${k}</td><td class="num">—</td><td>${desc}</td><td></td></tr>`;
-      const good = ok(v);
+      const good=ok(v);
       return `<tr><td>${k}</td><td class="num">${v.toFixed(3)}${u?' '+u:''}</td>`
-        + `<td style="color:var(--dim)">${desc}</td>`
-        + `<td><span class="pill ${good?'g':'r'}">${good?'pass':'check'}</span></td></tr>`;
+        +`<td style="color:var(--dim)">${desc}</td>`
+        +`<td><span class="pill ${good?'g':'r'}">${good?'pass':'check'}</span></td></tr>`;
     }).join('');
 
-  $('#receipt').textContent = JSON.stringify(r, null, 2);
+  $('#receipt').textContent = JSON.stringify(r,null,2);
   $('#dlReceipt').onclick = ()=>{
     const blob = new Blob([JSON.stringify(r,null,2)], {type:'application/json'});
     const u = URL.createObjectURL(blob), a2 = document.createElement('a');
-    a2.href = u; a2.download = `silsila_receipt_${r.job_id}.json`; a2.click();
+    a2.href=u; a2.download=`silsila_receipt_${r.job_id}.json`; a2.click();
     URL.revokeObjectURL(u);
   };
-  $('#again').onclick = ()=>{ $('#results').style.display='none'; fileInput.value=''; };
+  $('#again').onclick = resetToUpload;
   window.scrollTo({top: $('#results').offsetTop - 40, behavior:'smooth'});
 }
+
+/* ── recent protections (localStorage) ── */
+function esc(s){ const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+function relTime(ts){
+  const diff = (Date.now()-ts)/1000;
+  if(diff<60) return 'just now';
+  if(diff<3600) return Math.floor(diff/60)+'m ago';
+  if(diff<86400) return Math.floor(diff/3600)+'h ago';
+  if(diff<172800) return 'yesterday';
+  return new Date(ts).toLocaleDateString();
+}
+
+function saveRecent(jobId, filename, mode, metrics){
+  try{
+    let recent = JSON.parse(localStorage.getItem('silsila_recent')||'[]');
+    recent = recent.filter(r => r.job_id !== jobId);
+    recent.unshift({
+      job_id: jobId, filename, mode,
+      timestamp: Date.now(),
+      snr: metrics.snr,
+      speaker_sim: metrics.speaker_similarity,
+      origin: location.origin
+    });
+    if(recent.length > 10) recent = recent.slice(0,10);
+    localStorage.setItem('silsila_recent', JSON.stringify(recent));
+  }catch(e){}
+  renderRecent();
+}
+
+function removeRecent(jobId){
+  try{
+    let recent = JSON.parse(localStorage.getItem('silsila_recent')||'[]');
+    recent = recent.filter(r => r.job_id !== jobId);
+    localStorage.setItem('silsila_recent', JSON.stringify(recent));
+  }catch(e){}
+  renderRecent();
+}
+
+function renderRecent(){
+  try{
+    const recent = JSON.parse(localStorage.getItem('silsila_recent')||'[]');
+    const section = $('#recentSection');
+    if(!recent.length){ section.hidden=true; return; }
+    section.hidden=false;
+    $('#recentList').innerHTML = recent.map(r =>
+      `<div class="recent-item" data-job="${esc(r.job_id)}">
+        <span class="recent-name">${esc(r.filename)}</span>
+        <span class="recent-mode">${esc(r.mode)}</span>
+        <span class="recent-time">${relTime(r.timestamp)}</span>
+        <span class="recent-metrics">${r.snr!=null?r.snr.toFixed(1)+' dB':'—'} · sim ${r.speaker_sim!=null?r.speaker_sim.toFixed(2):'—'}</span>
+        <span class="recent-arrow">→</span>
+      </div>`
+    ).join('');
+    $$('.recent-item').forEach(el => {
+      el.onclick = () => loadRecent(el.dataset.job);
+    });
+  }catch(e){}
+}
+
+async function loadRecent(jobId){
+  try{
+    const r = await fetch(`/api/jobs/${jobId}`);
+    if(!r.ok){ removeRecent(jobId); $('#err').textContent='That protection has expired.'; return; }
+    const j = await r.json();
+    if(j.status==='done'){
+      JOB = jobId;
+      JOB_FILENAME = j.filename || 'audio';
+      $('#uploadSection').hidden = false;
+      $('#introText').hidden = false;
+      render();
+    }else if(j.status==='error'){
+      removeRecent(jobId);
+      $('#err').textContent='That job ended in error.';
+    }else{
+      $('#err').textContent='That job is still processing.';
+    }
+  }catch(e){
+    removeRecent(jobId);
+    $('#err').textContent='Could not reach the server.';
+  }
+}
+
+/* ── init ── */
+updateModeUI();
+renderRecent();
 </script>
 </body>
 </html>

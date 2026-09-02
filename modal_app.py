@@ -35,7 +35,7 @@ image = (
         "tqdm>=4.66.0",
     )
     .add_local_dir(".", "/app", copy=True, ignore=[
-        ".git", "__pycache__", "samples", "outputs",
+        ".git", "__pycache__", "outputs",
         "pretrained_models", ".venv", "venv", ".claude",
     ])
     .run_commands(

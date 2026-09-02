@@ -51,7 +51,7 @@ import numpy as np
 import soundfile as sf
 import torch
 import yaml
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
@@ -65,8 +65,25 @@ MAX_CHUNK_SECONDS = 420     # ceiling: beyond this the win flattens
 MB_PER_AUDIO_SECOND = 37    # measured on the combine attack
 CHUNK_OVERLAP_S = 0.5
 STATIC_DIR = Path(__file__).resolve().parent / "static"
+SAMPLE_DIR = ROOT / "samples"
 WORK_DIR = Path(tempfile.gettempdir()) / "silsila_jobs"
 LEDGER_PATH = ROOT / "experiments" / "silsila_ledger.jsonl"
+
+MODE_PRESETS = {
+    "vocals": {
+        "weights": {},
+        "params": {},
+    },
+    "full_mix": {
+        "weights": {"w_emb": 2.5, "w_mel": 0.3, "w_kl": 0.0, "w_psy": 1.5},
+        "params": {"eps": 0.010},
+    },
+    "instrumental": {
+        "weights": {"w_emb": 1.0, "w_mel": 0.0, "w_kl": 0.0, "w_psy": 2.5},
+        "params": {"eps": 0.006, "alpha": 0.0006, "iterations": 100},
+    },
+}
+VALID_MODES = set(MODE_PRESETS.keys())
 
 app = FastAPI(title="Silsila", description="For the sake of good noise.")
 app.add_middleware(
@@ -255,7 +272,8 @@ def auto_chunk_seconds(device) -> int:
 
 def protect_chunked(audio: np.ndarray, sr: int, device, job_id: str,
                     chunk_s: int = None,
-                    overlap_s: float = CHUNK_OVERLAP_S) -> np.ndarray:
+                    overlap_s: float = CHUNK_OVERLAP_S,
+                    mode: str = "vocals") -> np.ndarray:
     """Apply the attack in bounded-memory chunks.
 
     GPU memory scales linearly with duration at ~37 MB per audio-second
@@ -272,9 +290,12 @@ def protect_chunked(audio: np.ndarray, sr: int, device, job_id: str,
         chunk_s = auto_chunk_seconds(device)
     n = len(audio)
     chunk = int(chunk_s * sr)
+    preset = MODE_PRESETS.get(mode, MODE_PRESETS["vocals"])
     if n <= chunk:
         wav = torch.from_numpy(audio).unsqueeze(0).to(device)
-        out = ENGINE["attack"].apply(wav, sr).squeeze().detach().cpu().float().numpy()
+        out = ENGINE["attack"].apply(
+            wav, sr, weights=preset["weights"] or None, params=preset["params"] or None,
+        ).squeeze().detach().cpu().float().numpy()
         del wav
         if device.type == "cuda":
             torch.cuda.empty_cache()
@@ -293,7 +314,9 @@ def protect_chunked(audio: np.ndarray, sr: int, device, job_id: str,
         if len(seg) < sr // 4:  # a scrap shorter than 0.25s: carry the tail weighting
             continue
         wav = torch.from_numpy(seg).unsqueeze(0).to(device)
-        prot = ENGINE["attack"].apply(wav, sr).squeeze().detach().cpu().float().numpy()
+        prot = ENGINE["attack"].apply(
+            wav, sr, weights=preset["weights"] or None, params=preset["params"] or None,
+        ).squeeze().detach().cpu().float().numpy()
         prot = prot[:len(seg)]
         delta = prot - seg
 
@@ -408,7 +431,7 @@ def run_job(job_id: str) -> None:
         if len(audio) <= CHUNK_SECONDS * sr:
             combine_mod.tqdm = ProgressTqdm(job_id)
         try:
-            protected_np = protect_chunked(audio, sr, device, job_id)
+            protected_np = protect_chunked(audio, sr, device, job_id, mode=job.get("mode", "vocals"))
         finally:
             combine_mod.tqdm = real_tqdm
 
@@ -618,9 +641,11 @@ def health():
 
 
 @app.post("/api/protect")
-async def protect(file: UploadFile = File(...)):
+async def protect(file: UploadFile = File(...), mode: str = Form("vocals")):
     if not ENGINE.get("ready"):
         raise HTTPException(503, ENGINE.get("error") or "engine still warming up")
+    if mode not in VALID_MODES:
+        raise HTTPException(400, f"mode must be one of {sorted(VALID_MODES)}")
 
     suffix = Path(file.filename or "upload.wav").suffix.lower()
     if suffix not in {".wav", ".mp3", ".flac", ".ogg", ".m4a"}:
@@ -652,10 +677,51 @@ async def protect(file: UploadFile = File(...)):
             "id": job_id, "filename": file.filename, "status": "queued",
             "progress": 0.0, "stage": "queued", "input_path": str(input_path),
             "input_sha256": sha256_file(input_path), "bytes": size,
-            "engine_commit": commit, "created_at": time.time(),
+            "mode": mode, "engine_commit": commit, "created_at": time.time(),
         }
     JOB_QUEUE.put(job_id)
     evict_expired()
+    return {"job_id": job_id, "queue_position": JOB_QUEUE.qsize()}
+
+
+@app.post("/api/protect-sample")
+async def protect_sample(mode: str = "vocals"):
+    """Process a bundled sample voice clip — zero-friction test drive."""
+    if not ENGINE.get("ready"):
+        raise HTTPException(503, ENGINE.get("error") or "engine still warming up")
+    if mode not in VALID_MODES:
+        raise HTTPException(400, f"mode must be one of {sorted(VALID_MODES)}")
+
+    sample = None
+    if SAMPLE_DIR.exists():
+        for d in sorted(SAMPLE_DIR.iterdir()):
+            candidate = d / "utte00.wav"
+            if candidate.is_file():
+                sample = candidate
+                break
+    if sample is None:
+        raise HTTPException(404, "no sample audio available on this deployment")
+
+    job_id = uuid.uuid4().hex[:12]
+    jdir = WORK_DIR / job_id
+    jdir.mkdir(parents=True, exist_ok=True)
+    input_path = jdir / "input.wav"
+    shutil.copy2(str(sample), str(input_path))
+
+    try:
+        from run import get_git_commit
+        commit = get_git_commit()
+    except Exception:
+        commit = "unknown"
+
+    with STATE_LOCK:
+        JOBS[job_id] = {
+            "id": job_id, "filename": "sample_voice.wav", "status": "queued",
+            "progress": 0.0, "stage": "queued", "input_path": str(input_path),
+            "input_sha256": sha256_file(input_path), "bytes": input_path.stat().st_size,
+            "mode": mode, "engine_commit": commit, "created_at": time.time(),
+        }
+    JOB_QUEUE.put(job_id)
     return {"job_id": job_id, "queue_position": JOB_QUEUE.qsize()}
 
 
