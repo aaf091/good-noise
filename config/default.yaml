@@ -71,6 +71,21 @@ attacks:
     w_kl:  0.5      # KL divergence toward noise
     w_psy: 0.8      # psychoacoustic masking penalty
 
+  ensemble:
+    # One perturbation against several speaker encoders at once (attacks/ensemble.py).
+    # Evaluate on encoders NOT listed here. Options: ecapa, xvector, resnet, wavlm, unispeech_sat
+    encoders: [ecapa, xvector, wavlm]
+    # Per-encoder stop line: ideally that encoder's mean similarity between two
+    # different speakers. These are rough fallbacks; the evaluation notebook
+    # measures and overrides them.
+    targets: {ecapa: 0.25, xvector: 0.85, wavlm: 0.85}
+    eps: 0.012          # L-inf limit, same as combine for a fair comparison
+    lr: 0.0005          # RMS size of one normalised gradient step
+    momentum: 0.9
+    iterations: 200
+    shrink: 0.95        # once every target is met, scale the perturbation by this and retry
+    margin: 0.05        # aim slightly below each target
+
   spectral_filter:
     # Noise-free ClearMask-style attack: no added perturbation
     formant_suppression_db: 12.0     # attenuation of speaker-critical formant bands
