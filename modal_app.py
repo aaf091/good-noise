@@ -55,7 +55,7 @@ app = modal.App("silsila", image=image)
 @app.function(
     gpu="T4",
     timeout=3600,
-    scaledown_window=300,
+    scaledown_window=60,
 )
 @modal.concurrent(max_inputs=15)
 @modal.asgi_app()
