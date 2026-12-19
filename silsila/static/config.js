@@ -7,4 +7,4 @@
 // For the Vercel deployment, set this to the Modal web endpoint printed by
 // `modal deploy modal_app.py`, with no trailing slash, e.g.
 //   window.SILSILA_API_BASE = "https://<workspace>--silsila-serve.modal.run";
-window.SILSILA_API_BASE = "";
+window.SILSILA_API_BASE = "https://aaf9407--silsila-serve.us-east.modal.run";

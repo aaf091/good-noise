@@ -37,6 +37,7 @@ image = (
     .add_local_dir(".", "/app", copy=True, ignore=[
         ".git", "__pycache__", "outputs",
         "pretrained_models", ".venv", "venv", ".claude",
+        ".impeccable", ".playwright-mcp",
     ])
     .run_commands(
         "cd /app && python -c \""
