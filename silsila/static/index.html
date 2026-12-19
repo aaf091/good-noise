@@ -3,326 +3,532 @@
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta name="theme-color" content="#090c11"/>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23090c11'/%3E%3Cg fill='%233df2a0'%3E%3Crect x='2' y='8' width='2' height='6'/%3E%3Crect x='5' y='4' width='2' height='10'/%3E%3C/g%3E%3Cg fill='%23ff4fa3'%3E%3Crect x='9' y='6' width='2' height='8'/%3E%3Crect x='12' y='9' width='2' height='5'/%3E%3C/g%3E%3C/svg%3E"/>
 <title>Silsila — for the sake of good noise</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&family=Martian+Mono:wght@400;500&family=Michroma&display=swap" rel="stylesheet">
 <style>
   :root{
-    --bg:#13110e;--panel:#1a1714;--surface:#1e1b16;--line:#2e2924;
-    --ink:#e5dfd3;--dim:#8a8074;--thread:#c49a20;--good:#5cb876;--bad:#d95e48;
-    --serif:'Cormorant',Georgia,serif;
-    --sans:ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;
+    /* ground, panel, ink */
+    --bg:#090c11; --panel:#0f141b; --panel-2:#131a23; --line:#1f2834; --line-2:#2a3544;
+    --ink:#e8edf2; --dim:#8d99a8; --faint:#7a8696; --off:#141c26;
+    /* data colours: green = what you hear + the one action, magenta = what the AI hears / the thread, cyan = protected trace */
+    --go:#3df2a0; --go-ink:#04140c; --ai:#ff4fa3; --pro:#36d6f5; --err:#ff8a7a;
+    --display:'Michroma','Arial Narrow',sans-serif;
+    --sans:'Hanken Grotesk',ui-sans-serif,system-ui,sans-serif;
+    --mono:'Martian Mono',ui-monospace,'SF Mono',Menlo,monospace;
+    /* spacing scale */
+    --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:24px; --s6:32px; --s7:48px; --s8:64px; --s9:96px;
+    --r:10px;
+    --ease-out:cubic-bezier(.16,1,.3,1);
+    --fast:130ms;
+    color-scheme:dark;
   }
   *{box-sizing:border-box}
   [hidden]{display:none!important}
-  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 var(--sans)}
-  .grain{position:fixed;inset:0;pointer-events:none;z-index:9999;opacity:.03}
-  .wrap{max-width:720px;margin:0 auto;padding:60px 24px 100px}
+  html{-webkit-text-size-adjust:100%;scrollbar-color:var(--line-2) var(--bg)}
+  body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 var(--sans);
+    -webkit-font-smoothing:antialiased;overflow-x:hidden}
+  ::selection{background:var(--ai);color:#16020c}
+  :focus-visible{outline:2px solid var(--go);outline-offset:3px;border-radius:4px}
+  a{color:inherit}
+  button{font:inherit;color:inherit}
 
-  /* ── header ── */
-  header{text-align:center;margin-bottom:8px}
-  h1{font:300 46px/1.1 var(--serif);margin:0;letter-spacing:.18em;color:var(--ink)}
-  .tag{font:italic 300 20px/1.4 var(--serif);color:var(--dim);margin-top:2px}
-  .health{font-size:12px;color:var(--dim);margin-top:10px;letter-spacing:.04em}
+  .wrap{max-width:1280px;margin:0 auto;padding:0 clamp(16px,4vw,48px)}
 
-  /* ── thread line ── */
-  .tl{border:none;height:1px;margin:32px 0;
-    background:linear-gradient(90deg,transparent,var(--thread) 20%,var(--thread) 80%,transparent);opacity:.35}
+  /* ── faceplate ── */
+  .plate{border-bottom:1px solid var(--line)}
+  .plate .wrap{display:flex;align-items:center;gap:var(--s5);min-height:64px}
+  .mark{font:400 17px/1 var(--display);letter-spacing:.32em;margin:0}
+  .tag{display:inline-block;color:var(--dim);font-size:14px;white-space:nowrap}
+  .engine{margin-left:auto;display:flex;align-items:center;gap:var(--s2);
+    font:400 12px/1.2 var(--mono);color:var(--dim);text-align:right}
+  .led{width:8px;height:8px;border-radius:50%;background:var(--faint);flex:none;transition:background var(--fast) ease-out}
+  body[data-engine=ready] .led{background:var(--go)}
+  body[data-engine=warm] .led{background:var(--ink);animation:blink 1.1s steps(2,end) infinite}
+  body[data-engine=down] .led{background:var(--err)}
+  @keyframes blink{50%{opacity:.25}}
 
-  /* ── intro ── */
-  .intro{text-align:center;color:var(--dim);font-size:15px;line-height:1.75;max-width:600px;margin:0 auto}
-  .intro strong{color:var(--ink);font-weight:500}
-  .intro em{color:var(--thread);font-style:normal}
+  /* ── hero: copy + live analyser | input deck ── */
+  .hero{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:var(--s7);
+    padding:var(--s8) 0 var(--s7);align-items:start}
+  h1{font:400 clamp(26px,3.1vw,44px)/1.18 var(--display);letter-spacing:-.01em;margin:0;text-wrap:balance}
+  .lede{color:var(--dim);font-size:17px;line-height:1.65;max-width:56ch;margin:var(--s5) 0 0}
+  .lede strong{color:var(--ink);font-weight:500}
+  .lede .key{color:var(--ink);white-space:nowrap}
+  .lede .key .sw{margin-left:2px}
 
-  /* ── mode selector ── */
-  .mode-section{text-align:center;margin-top:28px}
-  .mode-title{font:500 13px/1 var(--sans);text-transform:uppercase;letter-spacing:.12em;color:var(--dim);margin-bottom:12px}
-  .mode-sel{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel)}
-  .mode-sel input[type=radio]{position:absolute;opacity:0;pointer-events:none;width:0;height:0}
-  .mode-sel label{padding:10px 22px;cursor:pointer;font-size:14px;color:var(--dim);
-    transition:background .2s,color .2s;border-right:1px solid var(--line);user-select:none}
-  .mode-sel label:last-of-type{border-right:none}
-  .mode-sel input:checked+label{background:var(--thread);color:#13110e;font-weight:600}
-  .mode-hint{font-size:13px;color:var(--dim);margin-top:10px;min-height:20px;transition:opacity .3s}
+  .scope{margin-top:var(--s7);background:var(--panel);border:1px solid var(--line);border-radius:var(--r);
+    padding:var(--s5) var(--s5) var(--s4)}
+  .scope-head{display:flex;justify-content:space-between;align-items:baseline;gap:var(--s4);
+    font:400 12px/1.4 var(--mono);color:var(--faint);text-transform:uppercase;letter-spacing:.08em;margin-bottom:var(--s4)}
+  .scope-head b{color:var(--dim);font-weight:500}
+  .analyser{position:relative}
+  canvas.bars{display:block;width:100%;height:220px}
+  .bracket{position:absolute;top:-6px;height:calc(100% + 6px);border:1px solid var(--ai);border-bottom:0;
+    border-radius:4px 4px 0 0;pointer-events:none;opacity:.55}
+  .scale{position:relative;height:24px;margin-top:var(--s3);font:400 12px/1.4 var(--mono);color:var(--faint)}
+  .scale>span{position:absolute;top:0}
+  .scale .lo{left:0}.scale .hi{right:0}
+  .scale .ph,.scale .id{text-align:center;white-space:nowrap;padding:0 var(--s2);border-top:1px solid currentColor;padding-top:var(--s1)}
+  .scale .id{color:var(--ai)} .scale .ph{color:var(--dim)}
 
-  /* ── drop zone ── */
-  #drop{border:1.5px dashed var(--line);border-radius:10px;padding:48px 20px;text-align:center;
-    cursor:pointer;transition:.18s;background:var(--surface);margin-top:24px}
-  #drop:hover,#drop.over{border-color:var(--thread);background:#1f1b17}
-  #drop h3{margin:0 0 6px;font:400 18px/1.3 var(--serif);color:var(--ink)}
+  /* ── input deck ── */
+  .deck{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:var(--s5)}
+  .deck-title{font:400 12px/1.2 var(--display);letter-spacing:.18em;text-transform:uppercase;margin:0 0 var(--s5)}
+  .field-label{font:500 13px/1.2 var(--sans);color:var(--dim);margin:0 0 var(--s2)}
+  .mode-sel{display:grid;grid-template-columns:repeat(3,1fr);background:var(--bg);border:1px solid var(--line);
+    border-radius:8px;padding:3px;gap:3px}
+  .mode-sel input{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
+  .mode-sel label{padding:9px 6px;text-align:center;cursor:pointer;font-size:14px;font-weight:500;color:var(--dim);
+    border-radius:6px;user-select:none;
+    transition:background var(--fast) ease-out,color var(--fast) ease-out,box-shadow var(--fast) ease-out,transform var(--fast) ease-out}
+  .mode-sel label:active{transform:scale(.97)}
+  .mode-sel input:checked+label{background:var(--panel-2);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-2)}
+  .mode-sel input:focus-visible+label{outline:2px solid var(--go);outline-offset:2px}
+  .mode-hint{font-size:13px;color:var(--dim);margin:var(--s2) 0 0;min-height:21px}
+
+  #drop{margin-top:var(--s5);border:1px dashed var(--line-2);border-radius:var(--r);padding:var(--s6) var(--s5);
+    text-align:center;cursor:pointer;background:var(--bg);
+    transition:border-color var(--fast) ease-out,background var(--fast) ease-out,transform var(--fast) ease-out}
+  #drop.over{border-color:var(--go);background:#0b1512}
+  #drop:active{transform:scale(.99)}
+  .drop-icon{width:28px;height:28px;margin:0 auto var(--s3);color:var(--go)}
+  #drop h3{margin:0 0 var(--s1);font:600 18px/1.3 var(--sans)}
   #drop p{margin:0;color:var(--dim);font-size:13px}
+  #drop .pick{display:inline-block;margin-top:var(--s4);background:var(--go);color:var(--go-ink);font-weight:600;
+    font-size:15px;padding:10px 18px;border-radius:8px;transition:background var(--fast) ease-out}
   input[type=file]{display:none}
-  .err{color:var(--bad);font-size:14px;margin-top:10px;text-align:center;min-height:20px}
 
-  /* ── quick actions ── */
-  .or-line{text-align:center;color:var(--dim);font-size:12px;letter-spacing:.12em;margin:16px 0;
-    display:flex;align-items:center;gap:12px}
+  .or-line{display:flex;align-items:center;gap:var(--s3);margin:var(--s5) 0 var(--s4);
+    font:400 12px/1 var(--mono);color:var(--faint);text-transform:uppercase;letter-spacing:.1em}
   .or-line::before,.or-line::after{content:'';flex:1;height:1px;background:var(--line)}
-  .actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
-  .btn{display:inline-block;background:var(--thread);color:#13110e;border:0;padding:11px 22px;
-    border-radius:7px;font-weight:600;cursor:pointer;text-decoration:none;font-size:14px;font-family:var(--sans)}
-  .btn-ghost{display:inline-block;background:transparent;color:var(--dim);border:1px solid var(--line);
-    padding:9px 18px;border-radius:7px;cursor:pointer;font-size:13px;font-family:var(--sans);transition:.2s}
-  .btn-ghost:hover{border-color:var(--thread);color:var(--ink)}
-  .btn-ghost:disabled{opacity:.4;cursor:default}
+  .actions{display:grid;grid-template-columns:1fr 1fr;gap:var(--s3)}
 
-  /* ── recording ── */
-  .rec-ui{display:flex;align-items:center;justify-content:center;gap:14px}
-  .rec-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--bad);
-    animation:pulse 1.2s ease-in-out infinite}
-  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
-  .rec-time{font-size:14px;color:var(--ink);font-variant-numeric:tabular-nums}
-  .rec-max{color:var(--dim);font-size:13px}
+  .btn,.btn-ghost{display:inline-flex;align-items:center;justify-content:center;gap:var(--s2);
+    border-radius:8px;cursor:pointer;text-decoration:none;font-size:15px;font-weight:600;
+    padding:11px 18px;border:1px solid transparent;min-height:44px;
+    transition:background var(--fast) ease-out,border-color var(--fast) ease-out,color var(--fast) ease-out,transform var(--fast) ease-out}
+  .btn{background:var(--go);color:var(--go-ink)}
+  .btn-ghost{background:transparent;color:var(--ink);border-color:var(--line-2);font-weight:500}
+  .btn:active,.btn-ghost:active{transform:scale(.97)}
+  .btn-ghost:disabled{opacity:.4;cursor:default;transform:none}
+  .btn svg,.btn-ghost svg{width:16px;height:16px;flex:none}
 
-  /* ── time note ── */
-  .time-note{text-align:center;font-size:13px;color:var(--dim);margin-top:18px;line-height:1.6}
+  .rec-ui{display:flex;align-items:center;gap:var(--s3);background:var(--bg);border:1px solid var(--line);
+    border-radius:8px;padding:var(--s2) var(--s2) var(--s2) var(--s4)}
+  .rec-dot{width:8px;height:8px;border-radius:50%;background:var(--ai);animation:blink 1.2s steps(2,end) infinite}
+  .rec-time{font:500 14px/1 var(--mono);font-variant-numeric:tabular-nums}
+  .rec-max{color:var(--faint);font:400 13px/1 var(--mono)}
+  #stopRec{margin-left:auto}
+
+  .time-note{font-size:13px;color:var(--dim);margin:var(--s5) 0 0;line-height:1.6;
+    padding-top:var(--s4);border-top:1px solid var(--line)}
   .time-note strong{color:var(--ink);font-weight:500}
+  .err{color:var(--err);font-size:14px;margin-top:var(--s3);min-height:22px}
 
   /* ── recent ── */
-  .recent{margin-top:24px}
-  .sec-title{font:500 13px/1 var(--sans);text-transform:uppercase;letter-spacing:.12em;color:var(--dim);margin:0 0 12px}
-  .recent-item{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--surface);
-    border:1px solid var(--line);border-radius:8px;margin-bottom:6px;cursor:pointer;transition:.15s;font-size:13px}
-  .recent-item:hover{border-color:var(--thread)}
-  .recent-name{color:var(--ink);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .recent-mode{color:var(--thread);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
-  .recent-time{color:var(--dim)}
-  .recent-metrics{color:var(--dim);font-variant-numeric:tabular-nums}
-  .recent-arrow{color:var(--dim)}
+  #recentSection{padding-bottom:var(--s7)}
+  .sec-plate{display:flex;align-items:baseline;gap:var(--s4);margin:0 0 var(--s4);
+    font:400 12px/1.2 var(--display);letter-spacing:.18em;text-transform:uppercase}
+  .sec-plate::after{content:'';flex:1;height:1px;background:var(--line);align-self:center}
+  .recent-item{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto 16px;align-items:center;gap:var(--s4);
+    width:100%;text-align:left;padding:var(--s3) var(--s4);background:var(--panel);border:1px solid var(--line);
+    border-radius:8px;margin-bottom:var(--s2);cursor:pointer;font-size:14px;
+    transition:border-color var(--fast) ease-out,background var(--fast) ease-out,transform var(--fast) ease-out}
+  .recent-item:active{transform:scale(.985)}
+  /* hover only where a pointer can hover, so taps don't leave sticky states */
+  @media (hover:hover){
+    .mode-sel label:hover{color:var(--ink);background:var(--panel-2)}
+    #drop:hover{border-color:var(--go);background:#0b1512}
+    #drop:hover .pick,.btn:hover{background:#62f7b6}
+    .btn-ghost:hover{border-color:var(--dim);background:var(--panel-2)}
+    .recent-item:hover{border-color:var(--line-2);background:var(--panel-2)}
+    .recent-item:hover .recent-arrow{transform:translateX(3px);color:var(--go)}
+  }
+  .recent-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+  .recent-mode{font:400 12px/1 var(--mono);color:var(--dim);text-transform:uppercase;letter-spacing:.06em;
+    border:1px solid var(--line-2);border-radius:4px;padding:4px 6px}
+  .recent-time{color:var(--dim);font-size:13px}
+  .recent-metrics{font:400 12px/1 var(--mono);color:var(--dim);font-variant-numeric:tabular-nums}
+  .recent-arrow{color:var(--faint);transition:transform var(--fast) ease-out,color var(--fast) ease-out}
 
   /* ── processing ── */
-  #stage{display:none;text-align:center;padding:8px 0 4px}
-  canvas#thread{width:100%;height:130px}
-  .stage-label{color:var(--thread);letter-spacing:.1em;font-size:13px;text-transform:lowercase}
-  .bar{height:3px;background:#2a2622;border-radius:2px;margin:16px auto 0;max-width:640px;overflow:hidden}
-  .bar>i{display:block;height:100%;width:0;background:var(--thread);transition:width .3s}
-  .proc-detail{max-width:640px;margin:14px auto 0;text-align:center}
-  .proc-timer{font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums;margin-bottom:14px}
+  #stage{display:none;padding:var(--s8) 0}
+  .stage-panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:var(--s6)}
+  .stage-top{display:flex;justify-content:space-between;align-items:baseline;gap:var(--s4);flex-wrap:wrap;margin-bottom:var(--s5)}
+  .stage-label{font:500 14px/1.4 var(--mono);color:var(--ink);display:flex;align-items:center;gap:var(--s2)}
+  .stage-label::before{content:"";width:10px;height:10px;border-radius:2px;background:var(--ai);flex:none}
+  .proc-timer{font:400 13px/1.4 var(--mono);color:var(--dim);font-variant-numeric:tabular-nums}
   .proc-timer span{color:var(--ink)}
-  .proc-fact{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 18px;
-    font-size:13px;color:var(--dim);line-height:1.6;min-height:62px;transition:opacity .4s}
+  canvas#thread{display:block;width:100%;height:260px}
+  .bar{height:4px;background:var(--off);border-radius:2px;margin-top:var(--s5);overflow:hidden}
+  .bar>i{display:block;height:100%;width:100%;background:var(--ai);transform-origin:left;transform:scaleX(0);transition:transform .3s var(--ease-out)}
+  .stage-legend{display:flex;gap:var(--s2) var(--s5);margin-top:var(--s3);font:400 13px/1.4 var(--sans);color:var(--dim);flex-wrap:wrap}
+  .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+  .proc-fact{margin-top:var(--s5);border-top:1px solid var(--line);padding-top:var(--s4);
+    font-size:15px;color:var(--dim);line-height:1.65;min-height:80px;max-width:72ch}
   .proc-fact strong{color:var(--ink);font-weight:500}
-  .proc-fact-label{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--thread);
-    margin-bottom:6px;font-weight:500}
+  .proc-fact-label{font:400 12px/1.2 var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--faint);margin-bottom:var(--s2)}
+  #procFactText{display:block;transition:opacity .25s ease-out,transform .25s var(--ease-out)}
+  #procFactText.out{opacity:0;transform:translateY(4px);transition:opacity .15s ease-in,transform .15s ease-in}
 
   /* ── results ── */
-  .verdicts{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px}
-  .v{padding:18px;border-radius:9px;border:1px solid var(--line);background:var(--panel)}
-  .v .k{font-size:12px;color:var(--dim);text-transform:uppercase;letter-spacing:.1em}
-  .v .n{font-size:30px;font-weight:600;margin:8px 0 4px;font-variant-numeric:tabular-nums}
-  .v .d{font-size:13px;color:var(--dim)}
-  .v.ok{border-color:#2f5c3f}.v.ok .n{color:var(--good)}
-  .v.hit{border-color:#5c3329}.v.hit .n{color:var(--bad)}
-  .rpanel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:22px;margin-bottom:20px}
-  table{width:100%;border-collapse:collapse;font-size:14px}
-  th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left}
-  th{color:var(--dim);font-weight:500;font-size:12px;letter-spacing:.06em;text-transform:uppercase}
-  td.num{font-variant-numeric:tabular-nums;text-align:right}
-  .pill{font-size:11px;padding:2px 8px;border-radius:20px;border:1px solid}
-  .pill.g{color:var(--good);border-color:#2f5c3f}.pill.r{color:var(--bad);border-color:#5c3329}
-  .ab{display:grid;grid-template-columns:1fr 1fr;gap:18px}
-  .ab h4{margin:0 0 8px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
-  audio{width:100%;filter:invert(.88) hue-rotate(180deg)}
-  canvas.wave{width:100%;height:76px;display:block;background:var(--surface);border:1px solid var(--line);border-radius:6px}
-  img.spec{width:100%;border-radius:6px;border:1px solid var(--line);display:block}
-  h2.sec{font:500 13px/1 var(--sans);text-transform:uppercase;letter-spacing:.12em;color:var(--dim);margin:0 0 14px}
-  .note{font-size:13px;color:var(--dim);margin-top:12px;line-height:1.6}
-  .audio-wrap{position:relative}
-  .audio-loading{font-size:12px;color:var(--dim);margin-top:4px;min-height:18px}
-  .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:16px}
-  pre{background:#151310;border:1px solid var(--line);border-radius:7px;padding:14px;
-    overflow:auto;font-size:11.5px;color:#b9b1a3;max-height:280px}
+  #results{display:none;padding:var(--s7) 0 var(--s9);border-top:1px solid var(--line)}
+  .results-head{display:flex;justify-content:space-between;align-items:end;gap:var(--s5);flex-wrap:wrap;margin-bottom:var(--s5)}
+  .results-head h2{font:400 clamp(20px,2.2vw,28px)/1.25 var(--display);margin:0}
+  .results-head .file{font:400 13px/1.4 var(--mono);color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 
-  /* ── results guide ── */
-  .results-guide{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:20px}
-  .results-guide summary{cursor:pointer;font-size:13px;color:var(--thread);letter-spacing:.06em;
-    text-transform:uppercase;font-weight:500;list-style:none;display:flex;align-items:center;gap:6px}
+  .results-guide{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:var(--s4) var(--s5)}
+  .results-guide summary{cursor:pointer;font-weight:500;font-size:15px;list-style:none;display:flex;align-items:center;gap:var(--s3)}
   .results-guide summary::-webkit-details-marker{display:none}
-  .results-guide summary::before{content:'';display:inline-block;width:0;height:0;
-    border-left:5px solid var(--thread);border-top:4px solid transparent;border-bottom:4px solid transparent;transition:.2s}
-  .results-guide[open] summary::before{transform:rotate(90deg)}
-  .results-guide .guide-body{margin-top:14px;font-size:13px;color:var(--dim);line-height:1.7}
-  .results-guide .guide-body p{margin:0 0 10px}
+  .results-guide summary svg{width:14px;height:14px;color:var(--dim);transition:transform .2s var(--ease-out)}
+  .results-guide[open] summary svg{transform:rotate(90deg)}
+  .results-guide .guide-body{margin-top:var(--s3);font-size:15px;color:var(--dim);line-height:1.7;max-width:76ch}
+  .results-guide .guide-body p{margin:0 0 var(--s3)}
   .results-guide .guide-body strong{color:var(--ink);font-weight:500}
 
-  @media(max-width:640px){
-    .wrap{padding:40px 16px 80px}
-    h1{font-size:36px}
-    .mode-sel label{padding:8px 14px;font-size:13px}
-    .verdicts,.ab{grid-template-columns:1fr}
-    .actions{flex-direction:column;align-items:center}
+  .grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--s4)}
+  .rpanel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:var(--s5)}
+  .c6{grid-column:span 6}.c7{grid-column:span 7}.c5{grid-column:span 5}.c12{grid-column:span 12}
+  h3.sec{font:400 12px/1.2 var(--display);letter-spacing:.18em;text-transform:uppercase;margin:0 0 var(--s4);color:var(--ink)}
+  .note{font-size:14px;color:var(--dim);margin:var(--s3) 0 0;line-height:1.6}
+  .note b{color:var(--ink);font-weight:500;font-family:var(--mono);font-size:13px}
+
+  .v .k{font-size:14px;font-weight:500;color:var(--dim);display:flex;align-items:center;gap:var(--s2)}
+  .v .n{font:500 clamp(36px,4.4vw,56px)/1 var(--mono);margin:var(--s4) 0 var(--s3);font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+  .v .d{font-size:14px;color:var(--dim);min-height:22px}
+  .v.ok .n{color:var(--go)}
+  .v.hit .n{color:var(--ai)}
+
+  /* meters */
+  .meter{position:relative;height:10px;border-radius:2px;margin-top:var(--s4);
+    background:repeating-linear-gradient(90deg,var(--off) 0 6px,transparent 6px 8px)}
+  .meter>i{position:absolute;inset:0;border-radius:2px;transform-origin:left;transform:scaleX(0);
+    transition:transform .38s var(--ease-out);
+    -webkit-mask:repeating-linear-gradient(90deg,#000 0 6px,transparent 6px 8px);
+            mask:repeating-linear-gradient(90deg,#000 0 6px,transparent 6px 8px)}
+  .meter>b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);border-radius:1px}
+  .meter-scale{position:relative;height:14px;font:400 12px/1 var(--mono);color:var(--faint);margin-top:var(--s2)}
+  .meter-scale>span{position:absolute;top:0;white-space:nowrap}
+  .meter-scale>span:first-child{left:0}.meter-scale>span:last-child{right:0}
+  .meter-scale .t{transform:translateX(-50%);color:var(--dim)}
+
+  .meters{display:grid;gap:var(--s4)}
+  .mrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:var(--s3) var(--s4);
+    padding-bottom:var(--s4);border-bottom:1px solid var(--line)}
+  .mrow .meter{grid-column:1/-1;grid-row:2}
+  .mrow:last-child{border-bottom:0;padding-bottom:0}
+  .mrow .mk{font-weight:500;font-size:15px}
+  .mrow .mk small{display:block;font-weight:400;font-size:13px;color:var(--dim)}
+  .mrow .mv{font:500 15px/1 var(--mono);font-variant-numeric:tabular-nums;text-align:right}
+  .pill{justify-self:end;font:500 12px/1 var(--mono);text-transform:uppercase;letter-spacing:.06em;padding:5px 8px;border-radius:4px;border:1px solid}
+  .pill.g{color:var(--go);border-color:#1d5a40}.pill.r{color:var(--err);border-color:#6b3a33}
+
+  .ab{display:grid;grid-template-columns:1fr 1fr;gap:var(--s5)}
+  .ab h4{margin:0 0 var(--s2);font:500 14px/1.3 var(--sans);display:flex;align-items:center;gap:var(--s2)}
+  audio{display:none}
+  .player{display:flex;align-items:center;gap:var(--s3);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:var(--s1) var(--s3) var(--s1) var(--s1)}
+  .play{width:36px;height:36px;flex:none;display:grid;place-items:center;border-radius:6px;border:0;cursor:pointer;
+    background:var(--panel-2);color:var(--ink);transition:background var(--fast) ease-out,transform var(--fast) ease-out}
+  .play:active{transform:scale(.94)}
+  .play svg{width:16px;height:16px}
+  .track{position:relative;flex:1;height:14px;cursor:pointer;border-radius:2px;
+    background:repeating-linear-gradient(90deg,var(--off) 0 4px,transparent 4px 6px) center/100% 8px no-repeat}
+  .track>i{position:absolute;left:0;right:0;top:3px;height:8px;transform-origin:left;transform:scaleX(0);background:var(--ink);
+    -webkit-mask:repeating-linear-gradient(90deg,#000 0 4px,transparent 4px 6px);mask:repeating-linear-gradient(90deg,#000 0 4px,transparent 4px 6px)}
+  .ptime{font:400 12px/1 var(--mono);color:var(--dim);font-variant-numeric:tabular-nums;min-width:74px;text-align:right}
+  @media (hover:hover){ .play:hover{background:var(--line-2)} }
+  canvas.wave{width:100%;height:76px;display:block;background:var(--bg);border:1px solid var(--line);border-radius:6px;margin-top:var(--s2)}
+  .audio-loading{font:400 12px/1.4 var(--mono);color:var(--dim);margin-top:var(--s1);min-height:17px}
+  .pert{margin-top:var(--s5);padding-top:var(--s4);border-top:1px solid var(--line)}
+
+  .specs{display:grid;grid-template-columns:1fr 1fr;gap:var(--s4)}
+  figure{margin:0}
+  figcaption{font:500 14px/1.3 var(--sans);color:var(--ink);margin-bottom:var(--s2);display:flex;align-items:center;gap:var(--s2)}
+  img.spec{width:100%;border-radius:6px;border:1px solid var(--line);display:block;background:var(--bg);min-height:60px}
+  .spec-diff{margin-top:var(--s4)}
+
+  pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:var(--s4);margin:0;
+    overflow:auto;font:400 12px/1.6 var(--mono);color:#b7c2cf;max-height:300px}
+  .row{display:flex;gap:var(--s3);align-items:center;flex-wrap:wrap;margin-top:var(--s5)}
+
+  /* ── motion: load choreography and reveals (transform/opacity only) ── */
+  .js .rise{opacity:0;transform:translateY(14px);animation:rise .56s var(--ease-out) forwards;animation-delay:var(--d,0ms)}
+  @keyframes rise{to{opacity:1;transform:none}}
+  .js .reveal{opacity:0;transform:translateY(12px);transition:opacity .32s ease-out,transform .32s var(--ease-out)}
+  .js .reveal.in{opacity:1;transform:none}
+
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{animation-duration:1ms!important;animation-iteration-count:1!important;
+      transition-duration:1ms!important;scroll-behavior:auto!important}
+    .js .rise,.js .reveal{opacity:1;transform:none}
+  }
+
+  /* ── responsive ── */
+  @media (max-width:1024px){
+    .hero{grid-template-columns:1fr;gap:var(--s5);padding-top:var(--s7)}
+    /* phones and tablets: promise, a shorter analyser, then the deck */
+    #introText{display:contents}
+    .hero h1{order:1} .lede{order:2;margin-top:0} .scope{order:3;margin-top:0} #uploadSection{order:4}
+    .c6,.c7,.c5{grid-column:span 12}
+  }
+  @media (max-width:640px){
+    .plate .wrap{flex-wrap:wrap;gap:var(--s2) var(--s4);padding-top:var(--s3);padding-bottom:var(--s3)}
+    .tag{order:3;flex-basis:100%;font-size:13px}
+    .hero{padding-top:var(--s5);gap:var(--s4)}
+    .deck-title{margin-bottom:var(--s4)}
+    #drop{padding:var(--s5) var(--s4);margin-top:var(--s4)}
+    .drop-icon{display:none}
+    .lede{font-size:16px}
+    canvas.bars{height:64px}
+    .scope{padding:var(--s3) var(--s3) var(--s2)}
+    .scope-head{margin-bottom:var(--s2)}
+    .scope-head b{display:none}
+    .bracket{top:-4px;height:calc(100% + 4px)}
+    .scale{margin-top:var(--s2)}
+    .deck,.rpanel,.stage-panel{padding:var(--s4)}
+    .scale .x,.scope-head .x,.meter-scale .x{display:none}
+    .scale{height:22px}
+    .ab,.specs{grid-template-columns:1fr}
+    .actions{grid-template-columns:1fr}
+    .mrow{grid-template-columns:minmax(0,1fr) auto auto;gap:var(--s2) var(--s3)}
+    .recent-item{grid-template-columns:minmax(0,1fr) auto 16px}
+    .recent-mode,.recent-time{display:none}
+    canvas#thread{height:180px}
+    .row .btn,.row .btn-ghost{flex:1 1 100%}
   }
 </style>
+<script>document.documentElement.classList.add('js')</script>
 </head>
-<body>
-<div class="grain" id="grain"></div>
-<div class="wrap">
-  <header>
-    <h1>SILSILA</h1>
-    <div class="tag">for the sake of good noise</div>
-    <div class="health" id="health">checking engine...</div>
-  </header>
+<body data-engine="checking">
 
-  <hr class="tl">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m6 10 6-6 6 6"/><path d="M4 20h16"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></symbol>
+  <symbol id="i-wave" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 7v10M21 12h0"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><path d="m6 10 6 6 6-6"/><path d="M4 20h16"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></symbol>
+</svg>
 
-  <div class="intro" id="introText">
-    <strong>Silsila weaves an invisible adversarial thread into your audio</strong> that makes
-    AI voice cloning fail &mdash; while keeping the recording sounding identical to human ears.
-    Upload a file, and we show you proof: what <em>you</em> hear vs. what the <em>cloning AI</em> hears.
+<header class="plate">
+  <div class="wrap">
+    <p class="mark rise" style="--d:0ms">SILSILA</p>
+    <span class="tag rise" style="--d:60ms">for the sake of good noise</span>
+    <div class="engine rise" style="--d:120ms"><span class="led" aria-hidden="true"></span><span id="health" role="status">checking engine…</span></div>
   </div>
+</header>
 
-  <div id="uploadSection">
-    <div class="mode-section" id="modeSection">
-      <div class="mode-title">What kind of audio?</div>
-      <div class="mode-sel">
-        <input type="radio" name="mode" id="mVocals" value="vocals" checked>
-        <label for="mVocals">Vocals</label>
-        <input type="radio" name="mode" id="mFull" value="full_mix">
-        <label for="mFull">Full Mix</label>
-        <input type="radio" name="mode" id="mInst" value="instrumental">
-        <label for="mInst">Instrumental</label>
+<main class="wrap">
+  <section class="hero" aria-label="Protect a recording">
+    <div id="introText">
+      <h1 class="rise" style="--d:120ms">Sounds like you.<br>Clones like nobody.</h1>
+      <p class="lede rise" style="--d:200ms">
+        <strong>Silsila weaves an invisible adversarial thread into your audio</strong> that makes
+        AI voice cloning fail, while keeping the recording sounding identical to human ears.
+        Upload a file and we show you proof: what <span class="key"><span class="sw" style="background:var(--go)"></span>you</span> hear vs. what the
+        <span class="key"><span class="sw" style="background:var(--ai)"></span>cloning AI</span> hears.
+      </p>
+      <figure class="scope rise" style="--d:280ms" aria-label="Illustration of where the thread sits across the frequency bands">
+        <div class="scope-head"><b>Spectrum</b><span>illustration<span class="x"> · not your audio</span></span></div>
+        <div class="analyser">
+          <canvas class="bars" id="liveBars" aria-hidden="true"></canvas>
+          <span class="bracket" id="bracket" aria-hidden="true"></span>
+        </div>
+        <div class="scale" aria-hidden="true">
+          <span class="lo">low</span><span class="ph" id="phLabel">phonetic<span class="x"> content · untouched</span></span><span class="id" id="idLabel">identity<span class="x"> · the thread</span></span><span class="hi">high</span>
+        </div>
+      </figure>
+    </div>
+
+    <div id="uploadSection" class="deck rise" style="--d:200ms">
+      <h2 class="deck-title">Protect a recording</h2>
+      <div class="mode-section" id="modeSection" role="radiogroup" aria-labelledby="modeLabel">
+        <p class="field-label" id="modeLabel">What kind of audio?</p>
+        <div class="mode-sel">
+          <input type="radio" name="mode" id="mVocals" value="vocals" checked>
+          <label for="mVocals">Vocals</label>
+          <input type="radio" name="mode" id="mFull" value="full_mix">
+          <label for="mFull">Full mix</label>
+          <input type="radio" name="mode" id="mInst" value="instrumental">
+          <label for="mInst">Instrumental</label>
+        </div>
+        <p class="mode-hint" id="modeHint">Isolated voice, acapella, vocal stem, podcast, or spoken word</p>
       </div>
-      <div class="mode-hint" id="modeHint">Isolated voice, acapella, vocal stem, podcast, or spoken word</div>
-    </div>
 
-    <div id="drop">
-      <h3 id="dropTitle">Drop a voice recording</h3>
-      <p id="dropDesc">WAV, MP3, FLAC, OGG, M4A &middot; up to 200 MB</p>
-    </div>
-    <input type="file" id="file" accept=".wav,.mp3,.flac,.ogg,.m4a"/>
-
-    <div class="or-line">or</div>
-    <div class="actions" id="quickActions">
-      <button class="btn-ghost" id="trySample">Try with a sample voice</button>
-      <button class="btn-ghost" id="recordBtn">Record live</button>
-    </div>
-
-    <div id="recordUI" hidden>
-      <div class="rec-ui">
-        <span class="rec-dot"></span>
-        <span class="rec-time" id="recTime">0:00</span>
-        <span class="rec-max">/ 5:00</span>
-        <button class="btn-ghost" id="stopRec" style="margin-left:8px">Stop</button>
+      <div id="drop" role="button" tabindex="0" aria-describedby="dropDesc">
+        <svg class="drop-icon" aria-hidden="true"><use href="#i-up"/></svg>
+        <h3 id="dropTitle">Drop a voice recording</h3>
+        <p id="dropDesc">WAV, MP3, FLAC, OGG, M4A · up to 200 MB</p>
+        <span class="pick">Choose a file</span>
       </div>
+      <input type="file" id="file" accept=".wav,.mp3,.flac,.ogg,.m4a"/>
+
+      <div class="or-line">or</div>
+      <div class="actions" id="quickActions">
+        <button class="btn-ghost" id="trySample" type="button"><svg aria-hidden="true"><use href="#i-wave"/></svg>Try a sample voice</button>
+        <button class="btn-ghost" id="recordBtn" type="button"><svg aria-hidden="true"><use href="#i-mic"/></svg>Record live</button>
+      </div>
+
+      <div id="recordUI" hidden>
+        <div class="rec-ui">
+          <span class="rec-dot" aria-hidden="true"></span>
+          <span class="rec-time" id="recTime">0:00</span>
+          <span class="rec-max">/ 5:00</span>
+          <button class="btn-ghost" id="stopRec" type="button">Stop and protect</button>
+        </div>
+      </div>
+
+      <p class="time-note" id="timeNote">
+        Processing takes roughly <strong>one minute per minute of audio</strong>.
+        A 5-minute clip takes about 3 minutes; a 15-minute recording about 10.
+      </p>
+      <div class="err" id="err" role="alert"></div>
     </div>
+  </section>
 
-    <div class="time-note" id="timeNote">
-      Processing takes roughly <strong>one minute per minute of audio</strong>.
-      A 5-minute clip takes about 3 minutes; a 15-minute recording about 10.
-    </div>
+  <section id="recentSection" hidden aria-labelledby="recentTitle">
+    <h2 class="sec-plate" id="recentTitle">Recent protections</h2>
+    <div id="recentList"></div>
+  </section>
 
-    <div class="err" id="err"></div>
-  </div>
-
-  <div id="recentSection" hidden>
-    <hr class="tl">
-    <div class="recent">
-      <div class="sec-title">Recent protections</div>
-      <div id="recentList"></div>
-    </div>
-  </div>
-
-  <div id="stage">
-    <canvas id="thread" width="1280" height="260"></canvas>
-    <div class="stage-label" id="stageLabel">weaving</div>
-    <div class="bar"><i id="bar"></i></div>
-    <div class="proc-detail">
-      <div class="proc-timer" id="procTimer"></div>
+  <section id="stage" aria-live="polite">
+    <div class="stage-panel">
+      <div class="stage-top">
+        <div class="stage-label" id="stageLabel">weaving</div>
+        <div class="proc-timer" id="procTimer"></div>
+      </div>
+      <canvas id="thread" aria-hidden="true"></canvas>
+      <div class="bar" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="bar"></i></div>
+      <div class="stage-legend" aria-hidden="true">
+        <span><span class="sw" style="background:var(--go)"></span>your voice</span>
+        <span><span class="sw" style="background:var(--ai)"></span>thread woven into the identity bands</span>
+      </div>
       <div class="proc-fact" id="procFact">
         <div class="proc-fact-label">What's happening</div>
         <span id="procFactText"></span>
       </div>
     </div>
-  </div>
+  </section>
 
-  <div id="results" style="display:none">
-    <hr class="tl">
+  <section id="results" aria-labelledby="resultsTitle">
+    <div class="results-head reveal">
+      <h2 id="resultsTitle">Protection report</h2>
+      <span class="file" id="resultFile"></span>
+    </div>
 
-    <details class="results-guide" open>
-      <summary>How to read your results</summary>
-      <div class="guide-body">
-        <p>The two cards below show the two things that matter. <strong>SNR</strong> (signal-to-noise ratio) tells you
-        how much the audio changed from a human perspective &mdash; above 20 dB the perturbation is imperceptible.
-        <strong>Speaker similarity</strong> tells you whether a cloning AI still recognises the voice &mdash; below 0.25
-        cloning fails; negative means the AI reconstructs a completely different person.</p>
-        <p>Play both clips in the A/B comparison and try to hear a difference &mdash; you shouldn't. The waveforms
-        look identical because the perturbation is ~1% of peak amplitude. The spectrograms show that phonetic
-        content (low/mid bands) is untouched &mdash; the thread concentrates in the speaker-identity bands.</p>
-        <p><strong>SNR</strong> &gt; 20 dB = imperceptible.
-        <strong>PESQ</strong> = perceptual quality score.
-        <strong>STOI</strong> &gt; 0.90 = fully intelligible.
-        <strong>Speaker similarity</strong> &lt; 0.25 = cloning fails.</p>
-      </div>
-    </details>
-
-    <div class="verdicts">
-      <div class="v ok" id="vQuality">
-        <div class="k">What you hear</div>
-        <div class="n" id="qSnr">&mdash;</div>
+    <div class="grid">
+      <div class="rpanel v ok c6 reveal" id="vQuality">
+        <div class="k"><span class="sw" style="background:var(--go)"></span>What you hear</div>
+        <div class="n" id="qSnr">—</div>
         <div class="d" id="qDesc">signal-to-noise ratio</div>
+        <div class="meter" id="qMeter"><i style="background:var(--go)"></i><b style="left:50%" title="20 dB"></b></div>
+        <div class="meter-scale"><span>0 dB</span><span class="t" style="left:50%">20 dB</span><span>40 dB</span></div>
       </div>
-      <div class="v hit" id="vAi">
-        <div class="k">What the cloning AI hears</div>
-        <div class="n" id="aSim">&mdash;</div>
+      <div class="rpanel v hit c6 reveal" id="vAi">
+        <div class="k"><span class="sw" style="background:var(--ai)"></span>What the cloning AI hears</div>
+        <div class="n" id="aSim">—</div>
         <div class="d" id="aDesc">speaker identity match</div>
+        <div class="meter" id="aMeter"><i style="background:var(--ai)"></i><b style="left:62.5%" title="0.25"></b></div>
+        <div class="meter-scale"><span>−1<span class="x"> different person</span></span><span class="t" style="left:62.5%">0.25</span><span>1<span class="x"> same voice</span></span></div>
       </div>
-    </div>
 
-    <div class="rpanel">
-      <h2 class="sec">Listen &mdash; A/B</h2>
-      <div class="note" style="margin-top:0;margin-bottom:14px">
-        Play both clips and try to hear a difference. Audio streams as MP3 for fast playback;
-        the download button gives you the full-quality WAV.</div>
-      <div class="ab">
-        <div class="audio-wrap">
-          <h4>Original</h4>
-          <audio id="audOrig" controls preload="none"></audio>
-          <div class="audio-loading" id="loadOrig"></div>
-          <canvas class="wave" id="wOrig"></canvas>
+      <details class="results-guide c12 reveal" open>
+        <summary><svg aria-hidden="true"><use href="#i-chev"/></svg>How to read your results</summary>
+        <div class="guide-body">
+          <p>The two readouts above show the two things that matter. <strong>SNR</strong> (signal-to-noise ratio) tells you
+          how much the audio changed from a human perspective: above 20 dB the perturbation is imperceptible.
+          <strong>Speaker similarity</strong> tells you whether a cloning AI still recognises the voice: below 0.25
+          cloning fails; negative means the AI reconstructs a completely different person.</p>
+          <p>Play both clips in the A/B comparison and try to hear a difference; you shouldn't. The waveforms
+          look identical because the perturbation is ~1% of peak amplitude. The spectrograms show that phonetic
+          content (low/mid bands) is untouched; the thread concentrates in the speaker-identity bands.</p>
+          <p><strong>SNR</strong> &gt; 20 dB = imperceptible.
+          <strong>PESQ</strong> = perceptual quality score.
+          <strong>STOI</strong> &gt; 0.90 = fully intelligible.
+          <strong>Speaker similarity</strong> &lt; 0.25 = cloning fails.</p>
         </div>
-        <div class="audio-wrap">
-          <h4>Protected</h4>
-          <audio id="audProt" controls preload="none"></audio>
-          <div class="audio-loading" id="loadProt"></div>
-          <canvas class="wave" id="wProt"></canvas>
+      </details>
+
+
+      <div class="rpanel c7 reveal">
+        <h3 class="sec">Listen · A/B</h3>
+        <p class="note" style="margin:0 0 var(--s4)">
+          Play both clips and try to hear a difference. Audio streams as MP3 for fast playback;
+          the download button gives you the full-quality WAV.</p>
+        <div class="ab">
+          <div class="audio-wrap">
+            <h4><span class="sw" style="background:var(--go)"></span>Original</h4>
+            <audio id="audOrig" preload="none"></audio>
+            <div class="player" data-audio="audOrig">
+              <button class="play" type="button" aria-label="Play original"><svg aria-hidden="true"><use href="#i-play"/></svg></button>
+              <div class="track" role="slider" tabindex="0" aria-label="Seek original" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"><i></i></div>
+              <span class="ptime">0:00</span>
+            </div>
+            <div class="audio-loading" id="loadOrig"></div>
+            <canvas class="wave" id="wOrig"></canvas>
+          </div>
+          <div class="audio-wrap">
+            <h4><span class="sw" style="background:var(--pro)"></span>Protected</h4>
+            <audio id="audProt" preload="none"></audio>
+            <div class="player" data-audio="audProt">
+              <button class="play" type="button" aria-label="Play protected"><svg aria-hidden="true"><use href="#i-play"/></svg></button>
+              <div class="track" role="slider" tabindex="0" aria-label="Seek protected" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0"><i></i></div>
+              <span class="ptime">0:00</span>
+            </div>
+            <div class="audio-loading" id="loadProt"></div>
+            <canvas class="wave" id="wProt"></canvas>
+          </div>
+        </div>
+        <div class="pert">
+          <h4 style="margin:0;font:500 14px/1.3 var(--sans);display:flex;align-items:center;gap:var(--s2)"><span class="sw" style="background:var(--ai)"></span>The thread</h4>
+          <p class="note" id="pertNote"></p>
+          <canvas class="wave" id="wPert"></canvas>
         </div>
       </div>
-      <div class="note" id="pertNote"></div>
-      <canvas class="wave" id="wPert" style="margin-top:8px"></canvas>
-    </div>
 
-    <div class="rpanel">
-      <h2 class="sec">What changed &mdash; spectrograms</h2>
-      <div class="ab">
-        <img class="spec" id="specO" alt="Original spectrogram"/>
-        <img class="spec" id="specP" alt="Protected spectrogram"/>
+      <div class="rpanel c5 reveal">
+        <h3 class="sec">Measurements</h3>
+        <div class="meters" id="mtable"></div>
+        <p class="note">SNR, PESQ and STOI measure whether a <em>human</em> notices.
+          Speaker similarity measures whether an <em>AI</em> still recognises the voice.</p>
       </div>
-      <img class="spec" id="specD" style="margin-top:14px" alt="Perturbation spectrogram"/>
-      <div class="note">Phonetic structure (low/mid bands) is preserved &mdash; that is why it sounds the same.
-        The woven thread sits in the speaker-identity bands the cloning model reads.</div>
-    </div>
 
-    <div class="rpanel">
-      <h2 class="sec">Measurements</h2>
-      <table id="mtable"></table>
-      <div class="note">SNR, PESQ and STOI measure whether a <em>human</em> notices.
-        Speaker similarity measures whether an <em>AI</em> still recognises the voice.</div>
-    </div>
+      <div class="rpanel c12 reveal">
+        <h3 class="sec">What changed · spectrograms</h3>
+        <div class="specs">
+          <figure><figcaption><span class="sw" style="background:var(--go)"></span>Original</figcaption><img class="spec" id="specO" alt="Original spectrogram"/></figure>
+          <figure><figcaption><span class="sw" style="background:var(--pro)"></span>Protected</figcaption><img class="spec" id="specP" alt="Protected spectrogram"/></figure>
+        </div>
+        <figure class="spec-diff"><figcaption><span class="sw" style="background:var(--ai)"></span>The thread alone (protected minus original)</figcaption><img class="spec" id="specD" alt="Perturbation spectrogram"/></figure>
+        <p class="note">Phonetic structure (low/mid bands) is preserved; that is why it sounds the same.
+          The woven thread sits in the speaker-identity bands the cloning model reads.</p>
+      </div>
 
-    <div class="rpanel">
-      <h2 class="sec">Proof of protection</h2>
-      <pre id="receipt"></pre>
-      <div class="row">
-        <a class="btn" id="dl" download>Download protected audio</a>
-        <button class="btn-ghost" id="dlReceipt">Download receipt</button>
-        <button class="btn-ghost" id="again">Protect another</button>
+      <div class="rpanel c12 reveal">
+        <h3 class="sec">Proof of protection</h3>
+        <pre id="receipt"></pre>
+        <div class="row">
+          <a class="btn" id="dl" download><svg aria-hidden="true"><use href="#i-down"/></svg>Download protected audio</a>
+          <button class="btn-ghost" id="dlReceipt" type="button">Download receipt</button>
+          <button class="btn-ghost" id="again" type="button">Protect another</button>
+        </div>
       </div>
     </div>
-  </div>
-</div>
+  </section>
+</main>
 
+<script src="config.js"></script>
 <script>
+/* ── api base ── */
+// Empty = same origin (page served by the backend). On Vercel, config.js sets
+// this to the Modal URL so the static page talks to the GPU backend directly.
+const API = String(window.SILSILA_API_BASE || '').replace(/\/+$/, '');
+
 /* ── constants ── */
 const MAX_FILE_BYTES = 200 * 1024 * 1024;
 const MAX_RECORD_S = 300;
@@ -337,6 +543,8 @@ const MODE_DROP = {
   full_mix:{t:'Drop a song or mix',d:'WAV, MP3, FLAC, OGG, M4A · up to 200 MB'},
   instrumental:{t:'Drop an instrumental',d:'WAV, MP3, FLAC, OGG, M4A · up to 200 MB'}
 };
+const C = {go:'#3df2a0', ai:'#ff4fa3', pro:'#36d6f5', off:'#141c26', dim:'#8d99a8'};
+const REDUCE = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 /* ── dom helpers ── */
 const $ = s => document.querySelector(s);
@@ -344,25 +552,122 @@ const $$ = s => document.querySelectorAll(s);
 
 /* ── state ── */
 let JOB = null, JOB_FILENAME = '';
-let timer = null, threadAnim = null, factTimer = null, clockTimer = null;
+let timer = null, factTimer = null, clockTimer = null;
 let uploadStart = 0;
 let mediaRecorder = null, recordingStream = null, recordTimer = null, recordStart = 0;
 
-/* ── grain texture ── */
-(function initGrain(){
-  const c = document.createElement('canvas');
-  c.width = 200; c.height = 200;
-  const ctx = c.getContext('2d');
-  const d = ctx.createImageData(200,200);
-  for(let i=0;i<d.data.length;i+=4){
-    const v = Math.random()*255;
-    d.data[i]=d.data[i+1]=d.data[i+2]=v; d.data[i+3]=255;
+/* ── segmented spectrum analyser (hero + processing) ──
+   Bars in the identity region [idA, idB] carry the thread: a magenta peak cap
+   in the hero, and magenta fill that grows with progress while weaving. */
+function Analyser(canvas, o){
+  const ctx = canvas.getContext('2d');
+  const idA = o.idA ?? .56, idB = o.idB ?? .86;
+  let raf = 0, last = 0, t = 0, energy = o.weave ? 1 : 0, eTarget = 1, prog = 0, shown = 0, running = false;
+  let N = 0, W = 0, H = 0, dpr = 1, levels = [], peaks = [];
+  function resize(){
+    const r = canvas.getBoundingClientRect();
+    if(!r.width) return false;
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = canvas.width = Math.round(r.width*dpr);
+    H = canvas.height = Math.round(r.height*dpr);
+    const n = Math.max(16, Math.min(o.bands || 48, Math.floor(r.width/14)));
+    if(n !== N){ N = n; levels = new Array(N).fill(0); peaks = new Array(N).fill(0); }
+    return true;
   }
-  ctx.putImageData(d,0,0);
-  const el = $('#grain');
-  el.style.backgroundImage = `url(${c.toDataURL()})`;
-  el.style.backgroundSize = '200px';
-})();
+  const profile = p => .3 + .5*Math.exp(-Math.pow((p-.34)/.3,2)) + .22*Math.exp(-Math.pow((p-.7)/.14,2));
+  function noise(i){
+    return .5 + .26*Math.sin(t*2.3 + i*.83) + .24*Math.sin(t*3.9 - i*1.37 + Math.sin(t*.6 + i*.4));
+  }
+  function draw(settle){
+    ctx.clearRect(0,0,W,H);
+    const gap = Math.max(2, Math.round(3*dpr)), bw = (W - gap*(N-1))/N;
+    const seg = Math.round(3*dpr), sp = Math.round(2*dpr), cell = seg+sp;
+    const rows = Math.max(4, Math.floor(H/cell));
+    for(let i=0;i<N;i++){
+      const p = (i+.5)/N, inId = p>=idA && p<=idB;
+      let target;
+      if(o.weave){
+        const chaos = 1-prog;
+        target = profile(p)*(.55 + .45*noise(i)*(.25+.75*chaos)) + (inId ? .12*prog : 0);
+      }else{
+        target = profile(p)*(.4 + .6*noise(i))*(settle ? eTarget : energy);
+      }
+      target = Math.max(.05, Math.min(.98, target));
+      if(settle){ levels[i] = target; peaks[i] = target; }
+      else{
+        levels[i] += (target-levels[i])*(target>levels[i] ? .32 : .1);
+        peaks[i] = Math.max(levels[i], peaks[i]-.005);
+      }
+      const lit = Math.round(levels[i]*rows), x = i*(bw+gap);
+      const magRows = o.weave && inId ? Math.round(lit*(settle ? prog : shown)) : 0;
+      for(let r=0;r<rows;r++){
+        ctx.fillStyle = r<lit ? (r<magRows ? C.ai : C.go) : C.off;
+        ctx.fillRect(x, H-(r+1)*cell+sp, bw, seg);
+      }
+      if(inId && !o.weave){
+        const pr = Math.min(rows-1, Math.round(peaks[i]*rows)+1);
+        ctx.fillStyle = C.ai;
+        ctx.fillRect(x, H-(pr+1)*cell+sp, bw, seg);
+      }
+    }
+  }
+  function frame(now){
+    const dt = last ? Math.min(.05,(now-last)/1000) : 0; last = now; t += dt;
+    energy += (eTarget-energy)*Math.min(1, dt*3.2);
+    shown += (prog-shown)*Math.min(1, dt*2.5);
+    draw(false);
+    raf = running ? requestAnimationFrame(frame) : 0;
+  }
+  function start(){
+    running = true;
+    if(!resize()) return;
+    if(REDUCE.matches){ energy = eTarget; draw(true); return; }
+    if(!raf){ last = 0; raf = requestAnimationFrame(frame); }
+  }
+  function stop(){ running = false; cancelAnimationFrame(raf); raf = 0; }
+  return {
+    start, stop,
+    resize(){ if(resize() && (REDUCE.matches || !running)){ energy = eTarget; draw(true); } },
+    setEnergy(e){ eTarget = e; if(REDUCE.matches && running) draw(true); },
+    setProg(p){ prog = p; if(p === 0) shown = 0; if(REDUCE.matches && running) draw(true); },
+    get running(){ return running; },
+    region:[idA,idB]
+  };
+}
+
+const live = Analyser($('#liveBars'), {bands:48});
+const weave = Analyser($('#thread'), {bands:64, weave:true});
+
+function placeBracket(){
+  const [a,b] = live.region, el = $('#bracket');
+  el.style.left = (a*100)+'%'; el.style.width = ((b-a)*100)+'%';
+  const id = $('#idLabel'), ph = $('#phLabel');
+  id.style.left = (a*100)+'%'; id.style.width = ((b-a)*100)+'%';
+  ph.style.left = '9%'; ph.style.width = ((a-.11)*100)+'%';
+}
+placeBracket();
+// Below the fold (phones): show a still frame so the panel is never empty before it scrolls in.
+if($('#liveBars').getBoundingClientRect().top > window.innerHeight) live.resize();
+
+// Only animate the hero analyser while it is on screen and the tab is visible.
+let heroInView = false;
+function syncLive(){
+  if(heroInView && !document.hidden && !$('#introText').hidden) live.start(); else live.stop();
+}
+const heroIO = new IntersectionObserver(es => es.forEach(e => { heroInView = e.isIntersecting; syncLive(); }));
+heroIO.observe($('#liveBars'));
+document.addEventListener('visibilitychange', ()=>{
+  syncLive();
+  if(document.hidden) weave.stop();
+  else if($('#stage').style.display === 'block') weave.start();
+});
+document.addEventListener('animationend', e => { if(e.animationName === 'rise') e.target.classList.remove('rise'); });
+let resizeT = 0;
+window.addEventListener('resize', ()=>{ clearTimeout(resizeT); resizeT = setTimeout(()=>{ live.resize(); weave.resize(); }, 120); });
+REDUCE.addEventListener?.('change', ()=>{
+  live.stop(); syncLive();
+  if($('#stage').style.display === 'block'){ weave.stop(); weave.start(); }
+});
 
 /* ── mode selector ── */
 function getMode(){
@@ -379,21 +684,35 @@ function updateModeUI(){
 $$('input[name=mode]').forEach(r => r.addEventListener('change', updateModeUI));
 
 /* ── health ── */
+function setEngine(state, text){
+  document.body.dataset.engine = state;
+  $('#health').textContent = text;
+}
 async function health(){
   try{
-    const h = await (await fetch('/api/health')).json();
-    $('#health').textContent = h.ready
-      ? `engine ready · ${h.gpu || h.device}`
-      : (h.error ? 'engine error: '+h.error : 'engine warming up…');
-    if(!h.ready && !h.error) setTimeout(health,1500);
-  }catch(e){ $('#health').textContent = 'server unreachable'; }
+    const h = await (await fetch(API+'/api/health')).json();
+    if(h.ready) setEngine('ready', `engine ready · ${h.gpu || h.device}`);
+    else if(h.error) setEngine('down', 'engine error: '+h.error);
+    else{ setEngine('warm', 'engine warming up…'); setTimeout(health,1500); }
+  }catch(e){
+    // A cold Modal container can take a while to accept connections; keep
+    // trying for ~2 minutes before giving up.
+    healthTries++;
+    if(healthTries < 40){
+      setEngine('warm', 'waking the server…');
+      setTimeout(health,3000);
+    }else{
+      setEngine('down', 'server unreachable');
+    }
+  }
 }
+let healthTries = 0;
 health();
 
 /* ── file validation ── */
 function validateFile(f){
   if(f.size > MAX_FILE_BYTES){
-    return `File is ${(f.size/1024/1024).toFixed(0)} MB — maximum is 200 MB.`;
+    return `File is ${(f.size/1024/1024).toFixed(0)} MB. The maximum is 200 MB.`;
   }
   const ext = '.'+f.name.split('.').pop().toLowerCase();
   if(!VALID_EXTS.has(ext) && ext !== '.webm'){
@@ -405,10 +724,14 @@ function validateFile(f){
 /* ── upload ── */
 const drop = $('#drop'), fileInput = $('#file');
 drop.onclick = () => fileInput.click();
-drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
-drop.ondragleave = () => drop.classList.remove('over');
+drop.onkeydown = e => { if(e.key==='Enter' || e.key===' '){ e.preventDefault(); fileInput.click(); } };
+// Signature: the hero analyser "listens" harder while a file hovers the deck.
+drop.onmouseenter = () => live.setEnergy(1.25);
+drop.onmouseleave = () => live.setEnergy(1);
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); live.setEnergy(1.35); };
+drop.ondragleave = e => { if(drop.contains(e.relatedTarget)) return; drop.classList.remove('over'); live.setEnergy(1); };
 drop.ondrop = e => {
-  e.preventDefault(); drop.classList.remove('over');
+  e.preventDefault(); drop.classList.remove('over'); live.setEnergy(1);
   if(e.dataTransfer.files[0]) startUpload(e.dataTransfer.files[0]);
 };
 fileInput.onchange = e => { if(e.target.files[0]) startUpload(e.target.files[0]); };
@@ -427,7 +750,7 @@ async function upload(f){
   fd.append('file', f);
   fd.append('mode', getMode());
   try{
-    const r = await fetch('/api/protect', {method:'POST', body:fd});
+    const r = await fetch(API+'/api/protect', {method:'POST', body:fd});
     if(!r.ok) throw new Error((await r.json()).detail || r.statusText);
     JOB = (await r.json()).job_id;
     timer = setInterval(poll, 600);
@@ -440,7 +763,7 @@ $('#trySample').onclick = async ()=>{
   JOB_FILENAME = 'sample_voice.wav';
   showProcessing();
   try{
-    const r = await fetch(`/api/protect-sample?mode=${getMode()}`, {method:'POST'});
+    const r = await fetch(`${API}/api/protect-sample?mode=${getMode()}`, {method:'POST'});
     if(!r.ok) throw new Error((await r.json()).detail || r.statusText);
     JOB = (await r.json()).job_id;
     timer = setInterval(poll, 600);
@@ -451,6 +774,7 @@ $('#trySample').onclick = async ()=>{
 function checkRecordingSupport(){
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
     $('#recordBtn').style.display = 'none';
+    $('#quickActions').style.gridTemplateColumns = '1fr';
   }
 }
 checkRecordingSupport();
@@ -459,7 +783,7 @@ $('#recordBtn').onclick = async ()=>{
   try{
     recordingStream = await navigator.mediaDevices.getUserMedia({audio:true});
   }catch(e){
-    $('#err').textContent = 'Microphone access denied. Check your browser permissions.';
+    $('#err').textContent = 'Microphone access was blocked. Allow it in your browser settings, then try again.';
     return;
   }
   const chunks = [];
@@ -531,44 +855,51 @@ async function blobToWav(blob){
   return encodeWav(audio.getChannelData(0), audio.sampleRate);
 }
 
-/* ── processing state ── */
+/* ── view switching ── */
+function showHero(show){
+  $('.hero').hidden = !show;
+  $('#uploadSection').hidden = !show;
+  $('#introText').hidden = !show;
+  syncLive();
+}
+
 function showProcessing(){
-  $('#bar').style.width = '0%';
+  setBar(0);
   $('#stageLabel').textContent = 'uploading';
   $('#procTimer').innerHTML = '';
   JOB = null;
   clearInterval(timer);
   $('#results').style.display = 'none';
-  $('#uploadSection').hidden = true;
-  $('#introText').hidden = true;
+  showHero(false);
   $('#recentSection').hidden = true;
   $('#stage').style.display = 'block';
+  window.scrollTo({top:0, behavior: REDUCE.matches ? 'auto' : 'smooth'});
   startThread(); startClock(); startFacts();
 }
 
 function fail(msg){
   clearInterval(timer); stopThread(); stopClock(); stopFacts();
   $('#stage').style.display = 'none';
-  $('#uploadSection').hidden = false;
-  $('#introText').hidden = false;
+  showHero(true);
   renderRecent();
   $('#err').textContent = msg;
 }
 
 function resetToUpload(){
   $('#results').style.display = 'none';
-  $('#uploadSection').hidden = false;
-  $('#introText').hidden = false;
+  showHero(true);
   renderRecent();
   fileInput.value = '';
-  window.scrollTo({top:0, behavior:'smooth'});
+  window.scrollTo({top:0, behavior: REDUCE.matches ? 'auto' : 'smooth'});
 }
 
 /* ── polling ── */
 async function poll(){
   try{
-    const j = await (await fetch('/api/jobs/'+JOB)).json();
-    $('#bar').style.width = Math.round((j.progress||0)*100)+'%';
+    const j = await (await fetch(API+'/api/jobs/'+JOB)).json();
+    const p = j.progress || 0;
+    setBar(p);
+    weave.setProg(p);
     let label = j.stage || j.status;
     if(j.step != null && j.total_steps){
       label += ' · iteration '+j.step+' / '+j.total_steps;
@@ -584,48 +915,34 @@ async function poll(){
   }catch(e){}
 }
 
-/* ── thread animation ── */
-function startThread(){
-  const c = $('#thread'), x = c.getContext('2d');
-  let t = 0;
-  threadAnim = setInterval(()=>{
-    t += 0.045;
-    x.clearRect(0,0,c.width,c.height);
-    const prog = parseFloat($('#bar').style.width)/100 || 0;
-    for(let s=0;s<3;s++){
-      x.beginPath();
-      x.strokeStyle = s===1?'#c49a20':'rgba(196,154,32,.32)';
-      x.lineWidth = s===1?2.2:1.2;
-      for(let i=0;i<=c.width;i+=4){
-        const p = i/c.width;
-        const chaos = Math.sin(p*Math.PI)*(1-prog)*46;
-        const y = c.height/2
-          + Math.sin(p*7+t+s*2.1)*(16+chaos)
-          + Math.sin(p*23-t*1.7+s)*chaos*0.5;
-        i ? x.lineTo(i,y) : x.moveTo(i,y);
-      }
-      x.stroke();
-    }
-  },33);
+/* ── progress ── */
+let curProg = 0;
+function setBar(p){
+  curProg = p;
+  $('#bar').style.transform = `scaleX(${p})`;
+  $('#bar').parentElement.setAttribute('aria-valuenow', Math.round(p*100));
 }
-function stopThread(){ clearInterval(threadAnim); }
+
+/* ── weaving view ── */
+function startThread(){ weave.setProg(0); weave.start(); }
+function stopThread(){ weave.stop(); }
 
 /* ── processing facts ── */
 const FACTS = [
   {s:'all', t:'Voice cloning models extract a <strong>192-dimensional voiceprint</strong> from audio. Silsila makes that voiceprint point to a completely different person.'},
-  {s:'all', t:'Each iteration uses <strong>Projected Gradient Descent</strong> (PGD) — the same optimisation technique used in AI safety research — to refine the adversarial thread.'},
+  {s:'all', t:'Each iteration uses <strong>Projected Gradient Descent</strong> (PGD), the same optimisation technique used in AI safety research, to refine the adversarial thread.'},
   {s:'all', t:'The perturbation targets <strong>speaker-identity frequencies</strong> while preserving phonetic content. That is why you can still understand every word.'},
-  {s:'all', t:'The thread is typically <strong>~1% of peak amplitude</strong> — far below human hearing threshold, but it completely rewires how a neural network reads the voice.'},
+  {s:'all', t:'The thread is typically <strong>~1% of peak amplitude</strong>: far below the human hearing threshold, but it completely rewires how a neural network reads the voice.'},
   {s:'all', t:'Long audio is processed in <strong>overlapping 60-second chunks</strong> with crossfaded perturbations at the seams, so there are no audible clicks or gaps.'},
-  {s:'all', t:'Speaker similarity below <strong>0.25</strong> means cloning fails. Silsila typically achieves <strong>−0.95</strong> — the AI thinks it heard a completely different person.'},
+  {s:'all', t:'Speaker similarity below <strong>0.25</strong> means cloning fails. Silsila typically achieves <strong>−0.95</strong>: the AI thinks it heard a completely different person.'},
   {s:'all', t:'The attack runs <strong>four loss surfaces simultaneously</strong>: embedding disruption, mel-spectrogram disruption, KL divergence toward noise, and psychoacoustic masking.'},
-  {s:'all', t:'Voice cloning tools like <strong>XTTS, RVC, and SoVITS</strong> all operate at 16 kHz internally. The protection is computed at that exact frequency — meeting the AI on its own ground.'},
-  {s:'all', t:'The adversarial thread is <strong>mathematically optimised</strong> to sit below the psychoacoustic masking threshold — frequencies your ear already ignores.'},
+  {s:'all', t:'Voice cloning tools like <strong>XTTS, RVC, and SoVITS</strong> all operate at 16 kHz internally. The protection is computed at that exact frequency, meeting the AI on its own ground.'},
+  {s:'all', t:'The adversarial thread is <strong>mathematically optimised</strong> to sit below the psychoacoustic masking threshold: frequencies your ear already ignores.'},
   {s:'all', t:'After protection, we run <strong>four independent measurements</strong>: SNR (loudness of the change), PESQ (perceptual quality), STOI (intelligibility), and speaker similarity (identity match).'},
-  {s:'weaving', t:'Right now the GPU is running gradient descent — computing how to <strong>minimally perturb</strong> the audio so that a cloning model reads a different identity.'},
-  {s:'measuring', t:'The thread is woven. Now we are <strong>measuring the damage</strong> — computing how much the AI’s perception changed vs. how little a human would notice.'},
+  {s:'weaving', t:'Right now the GPU is running gradient descent, computing how to <strong>minimally perturb</strong> the audio so that a cloning model reads a different identity.'},
+  {s:'measuring', t:'The thread is woven. Now we are <strong>measuring the damage</strong>: how much the AI’s perception changed vs. how little a human would notice.'},
 ];
-let factIdx = 0;
+let factIdx = 0, factSwap = 0;
 
 function currentStage(){
   const t = ($('#stageLabel').textContent || '').toLowerCase();
@@ -638,11 +955,13 @@ function rotateFact(stage){
   if(!pool.length) return;
   factIdx = (factIdx+1) % pool.length;
   const el = $('#procFactText');
-  el.style.opacity = '0';
-  setTimeout(()=>{ el.innerHTML = pool[factIdx].t; el.style.opacity='1'; },300);
+  clearTimeout(factSwap);
+  if(REDUCE.matches || !el.innerHTML){ el.innerHTML = pool[factIdx].t; return; }
+  el.classList.add('out');
+  factSwap = setTimeout(()=>{ el.innerHTML = pool[factIdx].t; el.classList.remove('out'); },150);
 }
 function startFacts(){ factIdx=-1; rotateFact('all'); factTimer=setInterval(()=>rotateFact(currentStage()),8000); }
-function stopFacts(){ clearInterval(factTimer); }
+function stopFacts(){ clearInterval(factTimer); clearTimeout(factSwap); $('#procFactText').classList.remove('out'); }
 
 /* ── clock ── */
 function fmtTime(s){
@@ -654,7 +973,7 @@ function startClock(){ uploadStart=Date.now(); updateClock(); clockTimer=setInte
 function stopClock(){ clearInterval(clockTimer); }
 function updateClock(){
   const el=$('#procTimer'), elapsed=(Date.now()-uploadStart)/1000;
-  const prog=parseFloat($('#bar').style.width)/100||0;
+  const prog=curProg;
   let txt='<span>'+fmtTime(elapsed)+'</span> elapsed';
   if(prog>.08&&prog<.95){
     const remain=elapsed/prog*(1-prog);
@@ -666,12 +985,42 @@ function updateClock(){
 /* ── audio loading ── */
 function hookAudioLoading(audioEl, labelEl){
   labelEl.textContent='';
-  audioEl.addEventListener('loadstart',()=>labelEl.textContent='loading audio…');
-  audioEl.addEventListener('canplay',()=>labelEl.textContent='');
-  audioEl.addEventListener('waiting',()=>labelEl.textContent='buffering…');
-  audioEl.addEventListener('playing',()=>labelEl.textContent='');
-  audioEl.addEventListener('error',()=>labelEl.textContent='audio failed to load');
+  audioEl.oncanplay = ()=>labelEl.textContent='';
+  audioEl.onwaiting = ()=>labelEl.textContent='buffering…';
+  audioEl.onplaying = ()=>labelEl.textContent='';
+  audioEl.onerror = ()=>labelEl.textContent='audio failed to load';
 }
+// Authored A/B transport over hidden <audio> elements. Playing one side pauses the other.
+const fmtClock = s => !isFinite(s) ? '0:00' : Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+$$('.player').forEach(pl => {
+  const au = $('#'+pl.dataset.audio), btn = pl.querySelector('.play'), tr = pl.querySelector('.track'),
+        fill = tr.querySelector('i'), tm = pl.querySelector('.ptime'), label = btn.getAttribute('aria-label').replace('Play ','');
+  const sync = () => {
+    const d = au.duration, c = au.currentTime || 0, f = isFinite(d) && d ? c/d : 0;
+    fill.style.transform = `scaleX(${f})`;
+    tm.textContent = isFinite(d) ? `${fmtClock(c)} / ${fmtClock(d)}` : fmtClock(c);
+    tr.setAttribute('aria-valuemax', isFinite(d) ? Math.round(d) : 0);
+    tr.setAttribute('aria-valuenow', Math.round(c));
+  };
+  const icon = () => {
+    btn.querySelector('use').setAttribute('href', au.paused ? '#i-play' : '#i-pause');
+    btn.setAttribute('aria-label', (au.paused ? 'Play ' : 'Pause ') + label);
+  };
+  btn.onclick = () => au.paused ? au.play().catch(()=>{}) : au.pause();
+  const seek = f => {
+    const go = () => { au.currentTime = Math.max(0, Math.min(1, f)) * au.duration; sync(); };
+    if(isFinite(au.duration)) go(); else { au.addEventListener('loadedmetadata', go, {once:true}); au.load(); }
+  };
+  tr.onclick = e => { const r = tr.getBoundingClientRect(); seek((e.clientX - r.left) / r.width); };
+  tr.onkeydown = e => {
+    if(!isFinite(au.duration)) return;
+    const step = e.key==='ArrowRight' ? 5 : e.key==='ArrowLeft' ? -5 : 0;
+    if(step){ e.preventDefault(); au.currentTime = Math.max(0, Math.min(au.duration, au.currentTime + step)); sync(); }
+  };
+  ['timeupdate','loadedmetadata','durationchange','emptied'].forEach(ev => au.addEventListener(ev, sync));
+  ['play','pause','ended','emptied'].forEach(ev => au.addEventListener(ev, icon));
+  au.addEventListener('play', () => $$('audio').forEach(o => { if(o !== au && !o.paused) o.pause(); }));
+});
 
 /* ── waveforms ── */
 function drawWave(canvas, env, color, normalize){
@@ -686,7 +1035,7 @@ function drawWave(canvas, env, color, normalize){
     gain=peak>1e-9?.92/peak:1;
   }
   const mid=H/2, step=W/env.length;
-  x.strokeStyle=color; x.lineWidth=1;
+  x.strokeStyle=color; x.lineWidth=Math.max(1, step*.6);
   env.forEach((mm,i)=>{
     const px=i*step;
     x.beginPath();
@@ -697,49 +1046,75 @@ function drawWave(canvas, env, color, normalize){
   return gain;
 }
 function drawWaveforms(a){
-  drawWave($('#wOrig'), a.waveform_original, '#8a8074');
-  drawWave($('#wProt'), a.waveform_protected, '#c49a20');
-  const gain = drawWave($('#wPert'), a.waveform_perturbation, '#5cb876', true);
+  drawWave($('#wOrig'), a.waveform_original, C.go);
+  drawWave($('#wProt'), a.waveform_protected, C.pro);
+  const gain = drawWave($('#wPert'), a.waveform_perturbation, C.ai, true);
   $('#pertNote').innerHTML =
-    `The thread itself — the perturbation alone, amplified <b>${Math.round(gain)}x</b> `
-    +`to be visible at all. At true scale it is the flat line between the two waveforms above: `
-    +`peak ${a.perturbation_peak} (${(a.perturbation_peak*100).toFixed(1)}% of full scale), `
-    +`RMS ${a.perturbation_rms}.`;
+    `The perturbation alone, amplified <b>${Math.round(gain)}×</b> `
+    +`to be visible at all. At true scale it is a flat line next to the two waveforms above: `
+    +`peak <b>${a.perturbation_peak}</b> (${(a.perturbation_peak*100).toFixed(1)}% of full scale), `
+    +`RMS <b>${a.perturbation_rms}</b>.`;
+}
+
+/* ── meters ── */
+// Fills after its panel has faded in; when results are already on screen it moves straight to the new value.
+function setMeter(el, frac, instant){
+  const i = el.querySelector('i');
+  const f = Math.max(0, Math.min(1, frac));
+  if(instant){ i.style.transitionDelay = '0ms'; i.style.transform = `scaleX(${f})`; return; }
+  const panel = el.closest('.reveal');
+  const delay = (parseFloat(panel && panel.style.transitionDelay) || 0) + 320 + 40;
+  i.style.transition = 'none'; i.style.transform = 'scaleX(0)';
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    i.style.transition = ''; i.style.transitionDelay = delay+'ms'; i.style.transform = `scaleX(${f})`;
+  }));
+}
+
+/* ── results reveal: one staggered pass when the report lands ── */
+function revealResults(already){
+  const els = [...$$('#results .reveal')];
+  if(already){ els.forEach(el=>{ el.style.transitionDelay = '0ms'; el.classList.add('in'); }); return; }
+  els.forEach((el,i)=>{ el.classList.remove('in'); el.style.transitionDelay = Math.min(i,6)*45+'ms'; });
+  requestAnimationFrame(()=>requestAnimationFrame(()=>els.forEach(el=>el.classList.add('in'))));
 }
 
 /* ── render results ── */
 async function render(){
   stopThread(); stopClock(); stopFacts();
-  const d = await (await fetch(`/api/jobs/${JOB}/analysis`)).json();
+  const d = await (await fetch(`${API}/api/jobs/${JOB}/analysis`)).json();
   const m=d.metrics, a=d.analysis, r=d.receipt;
 
+  const already = $('#results').style.display === 'block';
   $('#stage').style.display='none';
-  $('#uploadSection').hidden = false;
-  $('#introText').hidden = false;
+  showHero(true);
   $('#results').style.display='block';
+  revealResults(already);
+  $('#resultFile').textContent = JOB_FILENAME ? `${JOB_FILENAME} · ${getMode().replace('_',' ')}` : '';
 
   saveRecent(JOB, JOB_FILENAME, getMode(), m);
 
   /* headline verdicts */
   $('#qSnr').textContent = m.snr!=null ? m.snr.toFixed(1)+' dB' : '—';
-  $('#qDesc').textContent = (m.snr>20?'imperceptible — ':'')+
+  $('#qDesc').textContent = (m.snr>20?'imperceptible: ':'')+
     'perturbation is ~'+(a.perturbation_peak*100).toFixed(1)+'% of peak amplitude';
+  setMeter($('#qMeter'), m.snr!=null ? m.snr/40 : 0, already);
   const sim=m.speaker_similarity;
   $('#aSim').textContent = sim!=null ? sim.toFixed(3) : '—';
   $('#aDesc').textContent = sim==null ? '' :
-    sim<0 ? 'opposite identity — the clone would be a different person'
-    : sim<0.25 ? 'below cloning threshold — voice cloning fails'
-    : 'still recognisable — protection weak on this file';
-  $('#vAi').className = 'v '+(sim!=null&&sim<0.25?'hit':'');
+    sim<0 ? 'opposite identity: the clone would be a different person'
+    : sim<0.25 ? 'below cloning threshold: voice cloning fails'
+    : 'still recognisable: protection weak on this file';
+  $('#vAi').classList.toggle('hit', sim!=null&&sim<0.25);
+  setMeter($('#aMeter'), sim!=null ? (sim+1)/2 : 0, already);
 
   /* audio */
   hookAudioLoading($('#audOrig'), $('#loadOrig'));
   hookAudioLoading($('#audProt'), $('#loadProt'));
-  $('#audOrig').src = `/api/jobs/${JOB}/audio/original?format=mp3`;
-  $('#audProt').src = `/api/jobs/${JOB}/audio/protected?format=mp3`;
-  $('#dl').href     = `/api/jobs/${JOB}/audio/protected`;
+  $('#audOrig').src = `${API}/api/jobs/${JOB}/audio/original?format=mp3`;
+  $('#audProt').src = `${API}/api/jobs/${JOB}/audio/protected?format=mp3`;
+  $('#dl').href     = `${API}/api/jobs/${JOB}/audio/protected`;
 
-  drawWaveforms(a);
+  requestAnimationFrame(()=>drawWaveforms(a));
   window.onresize = ()=>drawWaveforms(a);
 
   /* spectrograms */
@@ -747,22 +1122,24 @@ async function render(){
   $('#specP').src = a.spec_protected;
   $('#specD').src = a.spec_perturbation;
 
-  /* metrics table */
+  /* measurements as meters: [name, value, unit, pass, range lo, hi, threshold, meaning] */
   const rows = [
-    ['SNR', m.snr, 'dB', v=>v>20, '> 20 dB = imperceptible'],
-    ['PESQ', m.pesq, '', v=>v>1.5, 'perceptual quality'],
-    ['STOI', m.stoi, '', v=>v>0.90, '> 0.90 = fully intelligible'],
-    ['Speaker similarity', m.speaker_similarity, '', v=>v<0.25, '< 0.25 = cloning fails'],
+    ['SNR', m.snr, ' dB', v=>v>20, 0, 40, 20, '> 20 dB = imperceptible'],
+    ['PESQ', m.pesq, '', v=>v>1.5, 1, 4.5, 1.5, 'perceptual quality'],
+    ['STOI', m.stoi, '', v=>v>0.90, 0, 1, .9, '> 0.90 = fully intelligible'],
+    ['Speaker similarity', m.speaker_similarity, '', v=>v<0.25, -1, 1, .25, '< 0.25 = cloning fails'],
   ];
-  $('#mtable').innerHTML =
-    '<tr><th>Measure</th><th>Value</th><th>Meaning</th><th></th></tr>'+
-    rows.map(([k,v,u,ok,desc])=>{
-      if(v==null) return `<tr><td>${k}</td><td class="num">—</td><td>${desc}</td><td></td></tr>`;
-      const good=ok(v);
-      return `<tr><td>${k}</td><td class="num">${v.toFixed(3)}${u?' '+u:''}</td>`
-        +`<td style="color:var(--dim)">${desc}</td>`
-        +`<td><span class="pill ${good?'g':'r'}">${good?'pass':'check'}</span></td></tr>`;
-    }).join('');
+  $('#mtable').innerHTML = rows.map(([k,v,u,ok,lo,hi,thr,desc])=>{
+    const tp = ((thr-lo)/(hi-lo)*100).toFixed(1);
+    if(v==null) return `<div class="mrow"><div class="mk">${k}<small>${desc}</small></div><div class="mv">—</div>`
+      +`<div class="meter"><i></i><b style="left:${tp}%"></b></div><span></span></div>`;
+    const good = ok(v), color = k==='Speaker similarity' ? 'var(--ai)' : 'var(--go)';
+    return `<div class="mrow"><div class="mk">${k}<small>${desc}</small></div>`
+      +`<div class="mv">${v.toFixed(3)}${u}</div>`
+      +`<div class="meter" data-f="${(v-lo)/(hi-lo)}"><i style="background:${color}"></i><b style="left:${tp}%"></b></div>`
+      +`<span class="pill ${good?'g':'r'}">${good?'pass':'check'}</span></div>`;
+  }).join('');
+  $$('#mtable .meter[data-f]').forEach(el => setMeter(el, parseFloat(el.dataset.f)));
 
   $('#receipt').textContent = JSON.stringify(r,null,2);
   $('#dlReceipt').onclick = ()=>{
@@ -772,7 +1149,7 @@ async function render(){
     URL.revokeObjectURL(u);
   };
   $('#again').onclick = resetToUpload;
-  window.scrollTo({top: $('#results').offsetTop - 40, behavior:'smooth'});
+  window.scrollTo({top: $('#results').offsetTop - 16, behavior: REDUCE.matches ? 'auto' : 'smooth'});
 }
 
 /* ── recent protections (localStorage) ── */
@@ -819,13 +1196,13 @@ function renderRecent(){
     if(!recent.length){ section.hidden=true; return; }
     section.hidden=false;
     $('#recentList').innerHTML = recent.map(r =>
-      `<div class="recent-item" data-job="${esc(r.job_id)}">
+      `<button type="button" class="recent-item" data-job="${esc(r.job_id)}">
         <span class="recent-name">${esc(r.filename)}</span>
-        <span class="recent-mode">${esc(r.mode)}</span>
+        <span class="recent-mode">${esc(String(r.mode).replace('_',' '))}</span>
         <span class="recent-time">${relTime(r.timestamp)}</span>
         <span class="recent-metrics">${r.snr!=null?r.snr.toFixed(1)+' dB':'—'} · sim ${r.speaker_sim!=null?r.speaker_sim.toFixed(2):'—'}</span>
-        <span class="recent-arrow">→</span>
-      </div>`
+        <svg class="recent-arrow" width="16" height="16" aria-hidden="true"><use href="#i-chev"/></svg>
+      </button>`
     ).join('');
     $$('.recent-item').forEach(el => {
       el.onclick = () => loadRecent(el.dataset.job);
@@ -835,20 +1212,18 @@ function renderRecent(){
 
 async function loadRecent(jobId){
   try{
-    const r = await fetch(`/api/jobs/${jobId}`);
-    if(!r.ok){ removeRecent(jobId); $('#err').textContent='That protection has expired.'; return; }
+    const r = await fetch(`${API}/api/jobs/${jobId}`);
+    if(!r.ok){ removeRecent(jobId); $('#err').textContent='That protection has expired on the server. Protect the file again to get a new copy.'; return; }
     const j = await r.json();
     if(j.status==='done'){
       JOB = jobId;
       JOB_FILENAME = j.filename || 'audio';
-      $('#uploadSection').hidden = false;
-      $('#introText').hidden = false;
       render();
     }else if(j.status==='error'){
       removeRecent(jobId);
-      $('#err').textContent='That job ended in error.';
+      $('#err').textContent='That job ended in an error. Try protecting the file again.';
     }else{
-      $('#err').textContent='That job is still processing.';
+      $('#err').textContent='That job is still processing. Check back in a minute.';
     }
   }catch(e){
     removeRecent(jobId);

@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "broken-image",
+        "value": "*",
+        "files": [
+          "silsila/static/index.html"
+        ],
+        "createdAt": "2026-12-19T18:33:01.301Z",
+        "reason": "spectrogram img src is set by JS when results load; the results section is hidden until then"
+      },
+      {
+        "rule": "pulsing-dot",
+        "value": "*",
+        "files": [
+          "silsila/static/index.html"
+        ],
+        "createdAt": "2026-12-19T18:33:08.367Z",
+        "reason": "the only blinking dots are the recording indicator and the engine-warming LED, both tied to live state"
+      }
+    ]
+  }
+}

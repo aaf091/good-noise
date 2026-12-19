@@ -620,13 +620,34 @@ def retention_loop() -> None:
 # api
 # ----------------------------------------------------------------------------
 
-@app.on_event("startup")
-def _startup() -> None:
+_BOOT_LOCK = threading.Lock()
+_BOOTED = False
+
+
+def start_background() -> None:
+    """Start the engine load and the worker threads, exactly once per process.
+
+    The model loads in a background thread so the HTTP server answers at once:
+    /api/health reports "warming up" and /api/protect returns 503 until ready.
+    Both the FastAPI startup hook and the Modal entry point call this, so it
+    must be idempotent -- a second worker_loop would run two jobs on the GPU
+    at once and break the memory-based chunk sizing.
+    """
+    global _BOOTED
+    with _BOOT_LOCK:
+        if _BOOTED:
+            return
+        _BOOTED = True
     WORK_DIR.mkdir(parents=True, exist_ok=True)
+    restore_jobs()
     threading.Thread(target=init_engine, daemon=True).start()
     threading.Thread(target=worker_loop, daemon=True).start()
     threading.Thread(target=retention_loop, daemon=True).start()
-    restore_jobs()
+
+
+@app.on_event("startup")
+def _startup() -> None:
+    start_background()
 
 
 @app.get("/api/health")
@@ -780,6 +801,15 @@ def ledger(limit: int = 50):
         except Exception:
             continue  # skip a legacy malformed line rather than 500 the endpoint
     return JSONResponse({"entries": entries[::-1]})
+
+
+@app.get("/config.js")
+def frontend_config():
+    """Serve the frontend's API-base config so the same-origin page loads it too."""
+    path = STATIC_DIR / "config.js"
+    if not path.exists():
+        raise HTTPException(404, "config.js not found")
+    return FileResponse(str(path), media_type="application/javascript")
 
 
 @app.get("/", response_class=HTMLResponse)

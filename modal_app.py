@@ -63,14 +63,13 @@ def serve():
     sys.path.insert(0, "/app")
 
     import compat  # noqa: F401
-    from silsila.server import app as fastapi_app, init_engine, worker_loop, \
-        retention_loop, restore_jobs, WORK_DIR
-    import threading
+    from silsila.server import app as fastapi_app, start_background
 
-    WORK_DIR.mkdir(parents=True, exist_ok=True)
-    init_engine()
-    threading.Thread(target=worker_loop, daemon=True).start()
-    threading.Thread(target=retention_loop, daemon=True).start()
-    restore_jobs()
+    # Return the app immediately and load the model in the background, so the
+    # API answers /api/health ("warming up") while the GPU engine loads instead
+    # of blocking every request until the warm-up attack has finished.
+    # start_background() is idempotent, so FastAPI's own startup hook calling
+    # it again is harmless.
+    start_background()
 
     return fastapi_app

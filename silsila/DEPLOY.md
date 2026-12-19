@@ -42,6 +42,42 @@ curl localhost:8000/api/health
 # {"ready":true,"device":"cuda","gpu":"Tesla T4","queued":0}
 ```
 
+## Split deploy: frontend on Vercel, backend on Modal
+
+The page in `silsila/static/` is plain static HTML, so it can be served from
+Vercel without waking a GPU. The backend (model, job queue, audio) stays on
+Modal's T4. The page calls the backend directly; CORS is already open in
+`server.py`.
+
+1. Deploy the backend and note the URL it prints:
+
+   ```bash
+   modal deploy modal_app.py
+   # => https://<workspace>--silsila-serve.modal.run
+   ```
+
+2. Put that URL in `silsila/static/config.js`, with no trailing slash:
+
+   ```js
+   window.SILSILA_API_BASE = "https://<workspace>--silsila-serve.modal.run";
+   ```
+
+3. Deploy the static folder to Vercel. Either import the repo in the Vercel
+   dashboard with **Root Directory** set to `silsila/static` (framework preset
+   "Other", no build command), or from the CLI:
+
+   ```bash
+   cd silsila/static && npx vercel --prod
+   ```
+
+Opening the page calls `/api/health` on Modal, which starts the GPU container
+while the user picks a file. The page shows "waking the server…" during the
+container cold start and "engine warming up…" while the model loads; uploads
+are accepted once it reports ready.
+
+Leave `SILSILA_API_BASE` empty to serve the page from the backend itself
+(local `python silsila/server.py`, or the Modal URL's own `/`).
+
 ## Operational notes
 
 **One job at a time.** The queue is single-consumer by design: the GPU model is

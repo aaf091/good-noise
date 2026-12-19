@@ -1,0 +1,524 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-19T18:51:30+00:00",
+  "title": "Design System: Silsila",
+  "extensions": {
+    "colorMeta": {
+      "bg": {
+        "role": "neutral",
+        "displayName": "Instrument Ground",
+        "canonical": "#090c11",
+        "oklch": "oklch(15.3% 0.012 260)",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#222428",
+          "#3d4045",
+          "#5a5e64",
+          "#797d84",
+          "#9b9fa5",
+          "#c1c4c9",
+          "#eceef2"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Panel",
+        "canonical": "#0f141b",
+        "oklch": "oklch(18.9% 0.016 257)",
+        "tonalRamp": [
+          "#090b0e",
+          "#212429",
+          "#3b4047",
+          "#585e67",
+          "#777e87",
+          "#999fa7",
+          "#bfc4cb",
+          "#eceff3"
+        ]
+      },
+      "panel-2": {
+        "role": "neutral",
+        "displayName": "Panel Lift",
+        "canonical": "#131a23",
+        "oklch": "oklch(21.5% 0.021 255)",
+        "tonalRamp": [
+          "#090b0f",
+          "#20242b",
+          "#3a4049",
+          "#565e69",
+          "#757e8a",
+          "#979faa",
+          "#bec5cd",
+          "#ebeff4"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#1f2834",
+        "oklch": "oklch(27.4% 0.026 256)",
+        "tonalRamp": [
+          "#080b10",
+          "#1f242c",
+          "#38404b",
+          "#555e6c",
+          "#747e8d",
+          "#959fad",
+          "#bdc5d0",
+          "#eaeff6"
+        ]
+      },
+      "line-2": {
+        "role": "neutral",
+        "displayName": "Hairline Strong",
+        "canonical": "#2a3544",
+        "oklch": "oklch(32.6% 0.031 256)",
+        "tonalRamp": [
+          "#080b11",
+          "#1e252e",
+          "#37404d",
+          "#535f6f",
+          "#727e90",
+          "#949faf",
+          "#bbc5d2",
+          "#e9eff7"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#e8edf2",
+        "oklch": "oklch(94.4% 0.009 248)",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#222427",
+          "#3d4043",
+          "#5a5e62",
+          "#797e82",
+          "#9b9fa3",
+          "#c1c4c8",
+          "#edeff1"
+        ]
+      },
+      "dim": {
+        "role": "neutral",
+        "displayName": "Dim",
+        "canonical": "#8d99a8",
+        "oklch": "oklch(67.8% 0.026 254)",
+        "tonalRamp": [
+          "#080b10",
+          "#1e252c",
+          "#38414b",
+          "#545f6c",
+          "#737e8d",
+          "#95a0ad",
+          "#bcc5d0",
+          "#eaeff6"
+        ]
+      },
+      "faint": {
+        "role": "neutral",
+        "displayName": "Faint",
+        "canonical": "#7a8696",
+        "oklch": "oklch(61.6% 0.028 256)",
+        "tonalRamp": [
+          "#080b10",
+          "#1e252d",
+          "#38404c",
+          "#545f6d",
+          "#737e8e",
+          "#959fae",
+          "#bcc5d1",
+          "#e9eff7"
+        ]
+      },
+      "off": {
+        "role": "neutral",
+        "displayName": "Unlit Segment",
+        "canonical": "#141c26",
+        "oklch": "oklch(22.3% 0.023 254)",
+        "tonalRamp": [
+          "#080b0f",
+          "#1f252b",
+          "#39404a",
+          "#555f6a",
+          "#747e8b",
+          "#969fab",
+          "#bdc5ce",
+          "#eaeff5"
+        ]
+      },
+      "go": {
+        "role": "primary",
+        "displayName": "Signal Green",
+        "canonical": "#3df2a0",
+        "oklch": "oklch(85.4% 0.183 158)",
+        "tonalRamp": [
+          "#001301",
+          "#003309",
+          "#00551b",
+          "#007833",
+          "#009b51",
+          "#0dbb77",
+          "#75dda5",
+          "#c3ffdb"
+        ]
+      },
+      "go-ink": {
+        "role": "primary",
+        "displayName": "Green Ink",
+        "canonical": "#04140c",
+        "oklch": "oklch(17.3% 0.029 161)",
+        "tonalRamp": [
+          "#070d09",
+          "#1c2721",
+          "#35443c",
+          "#506359",
+          "#6f8378",
+          "#91a499",
+          "#b9c8c0",
+          "#e8f1ec"
+        ]
+      },
+      "ai": {
+        "role": "secondary",
+        "displayName": "Thread Magenta",
+        "canonical": "#ff4fa3",
+        "oklch": "oklch(69.5% 0.223 355)",
+        "tonalRamp": [
+          "#24000d",
+          "#510027",
+          "#800044",
+          "#af0063",
+          "#d82783",
+          "#f75fa4",
+          "#ff97c9",
+          "#ffd5f1"
+        ]
+      },
+      "pro": {
+        "role": "tertiary",
+        "displayName": "Protected Cyan",
+        "canonical": "#36d6f5",
+        "oklch": "oklch(81.0% 0.132 214)",
+        "tonalRamp": [
+          "#001019",
+          "#002d3d",
+          "#004c63",
+          "#006e89",
+          "#008fac",
+          "#25b0cb",
+          "#79d4e9",
+          "#c5f9ff"
+        ]
+      },
+      "err": {
+        "role": "neutral",
+        "displayName": "Error Coral",
+        "canonical": "#ff8a7a",
+        "oklch": "oklch(75.8% 0.145 29)",
+        "tonalRamp": [
+          "#1f0000",
+          "#480805",
+          "#721c15",
+          "#9d362b",
+          "#c45649",
+          "#e27e70",
+          "#feac9f",
+          "#ffe0d7"
+        ]
+      },
+      "go-hover": {
+        "role": "primary",
+        "displayName": "Signal Green Hover",
+        "canonical": "#62f7b6",
+        "tonalRamp": [
+          "#001301",
+          "#003309",
+          "#00551b",
+          "#007833",
+          "#009b51",
+          "#0dbb77",
+          "#75dda5",
+          "#c3ffdb"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "wordmark": {
+        "displayName": "Wordmark",
+        "purpose": "SILSILA in the faceplate only."
+      },
+      "display": {
+        "displayName": "Display",
+        "purpose": "The hero headline."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "The results heading."
+      },
+      "plate": {
+        "displayName": "Plate",
+        "purpose": "Panel and section titles, uppercase."
+      },
+      "lede": {
+        "displayName": "Lede",
+        "purpose": "The hero promise."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Base text, notes and guide."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field labels, readout keys, captions, buttons."
+      },
+      "readout": {
+        "displayName": "Readout",
+        "purpose": "The two headline numbers."
+      },
+      "mono-value": {
+        "displayName": "Mono Value",
+        "purpose": "Meter values, timers, record time."
+      },
+      "mono-label": {
+        "displayName": "Mono Label",
+        "purpose": "Scope header, band scale, pills, dividers, engine status."
+      }
+    },
+    "shadows": [
+      {
+        "name": "segment-checked-ring",
+        "value": "inset 0 0 0 1px #2a3544",
+        "purpose": "Inset hairline on the checked mode segment; reads as a border, not elevation. The system is otherwise shadowless."
+      }
+    ],
+    "motion": [
+      {
+        "name": "fast",
+        "value": "130ms ease-out",
+        "purpose": "Control feedback: hover, colour, border and press-scale transitions on buttons, segments, drop zone, rows, LED."
+      },
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(.16,1,.3,1)",
+        "purpose": "Expo-out curve for anything that travels: rise, reveal, meter fill, progress bar, chevron."
+      },
+      {
+        "name": "press-scale",
+        "value": "scale(.97) buttons and segments; .99 drop zone; .985 recent rows; .94 play button",
+        "purpose": "Tactile press on :active."
+      },
+      {
+        "name": "rise",
+        "value": "opacity 0 + translateY(14px) to rest, 560ms ease-out curve, staggered --d delays 0/60/120/200/280ms",
+        "purpose": "One-time load choreography of faceplate and hero; the class is removed on animationend."
+      },
+      {
+        "name": "reveal",
+        "value": "opacity 0 + translateY(12px) to rest, 320ms (opacity ease-out, transform ease-out curve), 45ms stagger capped at 6 steps",
+        "purpose": "One staggered pass when the results report lands; instant when results are already on screen."
+      },
+      {
+        "name": "meter-fill",
+        "value": "scaleX from 0, 380ms ease-out curve, delayed by the panel reveal delay + 360ms",
+        "purpose": "Meters fill after their panel has faded in."
+      },
+      {
+        "name": "progress",
+        "value": "scaleX, 300ms ease-out curve",
+        "purpose": "Processing progress bar."
+      },
+      {
+        "name": "fact-swap",
+        "value": "out 150ms ease-in (opacity, translateY 4px); in 250ms",
+        "purpose": "Crossfade of the rotating processing facts."
+      },
+      {
+        "name": "blink",
+        "value": "opacity 50% step, steps(2,end), 1.1s (warming LED) / 1.2s (recording dot), infinite",
+        "purpose": "Live-state indicators only."
+      },
+      {
+        "name": "analyser",
+        "value": "requestAnimationFrame, rise .32 / fall .1 smoothing, peak decay .005 per frame",
+        "purpose": "Hero analyser runs only while intersecting and the tab is visible."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "all animation and transition durations 1ms, iteration count 1; rise/reveal shown at rest; analyser draws a single settled still frame",
+        "purpose": "prefers-reduced-motion: reduce."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "container",
+        "value": "1280px",
+        "purpose": "Max content width; side padding clamp(16px,4vw,48px)."
+      },
+      {
+        "name": "tablet",
+        "value": "max-width:1024px",
+        "purpose": "Hero stacks: analyser strip, headline, lede, deck. Results panels span 12."
+      },
+      {
+        "name": "phone",
+        "value": "max-width:640px",
+        "purpose": "Faceplate wraps, analyser 64px tall without header, A/B and spectrogram pairs stack, action rows full width, panel padding 16px."
+      },
+      {
+        "name": "hover",
+        "value": "(hover:hover)",
+        "purpose": "All hover rules live under this query."
+      }
+    ],
+    "grids": [
+      {
+        "name": "hero",
+        "value": "minmax(0,7fr) minmax(0,5fr), gap 48px"
+      },
+      {
+        "name": "results",
+        "value": "repeat(12,minmax(0,1fr)), gap 16px; spans 6+6, 7+5, 12"
+      }
+    ],
+    "analyser": {
+      "segment": "3px lit, 2px gap (x devicePixelRatio, capped at 2)",
+      "barGap": "3px",
+      "bands": "floor(width/14), min 16, max 48 hero / 64 processing",
+      "identityRegion": "0.56 to 0.86 of width",
+      "bracket": "1px --ai, opacity .55, 4px top radius"
+    }
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The single primary action per view (Choose a file, Download protected audio).",
+      "html": "<button class=\"ds-btn\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 16V4\"/><path d=\"m6 10 6-6 6 6\"/><path d=\"M4 20h16\"/></svg>Choose a file</button>",
+      "css": ":host{--bg:#090c11;--panel:#0f141b;--panel-2:#131a23;--line:#1f2834;--line-2:#2a3544;--ink:#e8edf2;--dim:#8d99a8;--faint:#7a8696;--off:#141c26;--go:#3df2a0;--go-ink:#04140c;--ai:#ff4fa3;--pro:#36d6f5;--err:#ff8a7a;--display:\"Michroma\",\"Arial Narrow\",sans-serif;--sans:\"Hanken Grotesk\",ui-sans-serif,system-ui,sans-serif;--mono:\"Martian Mono\",ui-monospace,\"SF Mono\",Menlo,monospace;--r:10px;--fast:130ms;--ease-out:cubic-bezier(.16,1,.3,1)} .ds-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:8px;cursor:pointer;font:600 15px/1.2 var(--sans);padding:11px 18px;border:1px solid transparent;min-height:44px;transition:background var(--fast) ease-out,border-color var(--fast) ease-out,transform var(--fast) ease-out;background:var(--go);color:var(--go-ink)} .ds-btn:active{transform:scale(.97)} .ds-btn:focus-visible{outline:2px solid var(--go);outline-offset:3px} @media (hover:hover){.ds-btn:hover{background:#62f7b6}}"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Secondary actions: sample, record, receipt, protect another.",
+      "html": "<button class=\"ds-ghost\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"9\" y=\"3\" width=\"6\" height=\"11\" rx=\"3\"/><path d=\"M5 11a7 7 0 0 0 14 0\"/><path d=\"M12 18v3\"/></svg>Record live</button>",
+      "css": ":host{--bg:#090c11;--panel:#0f141b;--panel-2:#131a23;--line:#1f2834;--line-2:#2a3544;--ink:#e8edf2;--dim:#8d99a8;--faint:#7a8696;--off:#141c26;--go:#3df2a0;--go-ink:#04140c;--ai:#ff4fa3;--pro:#36d6f5;--err:#ff8a7a;--display:\"Michroma\",\"Arial Narrow\",sans-serif;--sans:\"Hanken Grotesk\",ui-sans-serif,system-ui,sans-serif;--mono:\"Martian Mono\",ui-monospace,\"SF Mono\",Menlo,monospace;--r:10px;--fast:130ms;--ease-out:cubic-bezier(.16,1,.3,1)} .ds-ghost{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:8px;cursor:pointer;font:600 15px/1.2 var(--sans);padding:11px 18px;border:1px solid transparent;min-height:44px;transition:background var(--fast) ease-out,border-color var(--fast) ease-out,transform var(--fast) ease-out;background:transparent;color:var(--ink);border-color:var(--line-2);font-weight:500} .ds-ghost:active{transform:scale(.97)} .ds-ghost:focus-visible{outline:2px solid var(--go);outline-offset:3px} .ds-ghost:disabled{opacity:.4;cursor:default} @media (hover:hover){.ds-ghost:hover{border-color:var(--dim);background:var(--panel-2)}}"
+    },
+    {
+      "name": "Mode Selector",
+      "kind": "chip",
+      "refersTo": "mode-selector",
+      "description": "Three-way segmented radio for the content mode.",
+      "html": "<div class=\"ds-seg\" role=\"radiogroup\"><input type=\"radio\" name=\"dsm\" id=\"dsm1\" checked><label for=\"dsm1\">Vocals</label><input type=\"radio\" name=\"dsm\" id=\"dsm2\"><label for=\"dsm2\">Full mix</label><input type=\"radio\" name=\"dsm\" id=\"dsm3\"><label for=\"dsm3\">Instrumental</label></div>",
+      "css": ":host{--bg:#090c11;--panel:#0f141b;--panel-2:#131a23;--line:#1f2834;--line-2:#2a3544;--ink:#e8edf2;--dim:#8d99a8;--faint:#7a8696;--off:#141c26;--go:#3df2a0;--go-ink:#04140c;--ai:#ff4fa3;--pro:#36d6f5;--err:#ff8a7a;--display:\"Michroma\",\"Arial Narrow\",sans-serif;--sans:\"Hanken Grotesk\",ui-sans-serif,system-ui,sans-serif;--mono:\"Martian Mono\",ui-monospace,\"SF Mono\",Menlo,monospace;--r:10px;--fast:130ms;--ease-out:cubic-bezier(.16,1,.3,1)} .ds-seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:3px;gap:3px;font-family:var(--sans)} .ds-seg input{position:absolute;opacity:0;width:1px;height:1px} .ds-seg label{padding:9px 6px;text-align:center;cursor:pointer;font-size:14px;font-weight:500;color:var(--dim);border-radius:6px;transition:background var(--fast) ease-out,color var(--fast) ease-out,transform var(--fast) ease-out} .ds-seg label:active{transform:scale(.97)} .ds-seg input:checked+label{background:var(--panel-2);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-2)} .ds-seg input:focus-visible+label{outline:2px solid var(--go);outline-offset:2px} @media (hover:hover){.ds-seg label:hover{color:var(--ink);background:var(--panel-2)}}"
+    },
+    {
+      "name": "Drop Zone",
+      "kind": "input",
+      "refersTo": "drop-zone",
+      "description": "The primary input well inside the deck.",
+      "html": "<div class=\"ds-drop\" role=\"button\" tabindex=\"0\"><span class=\"ds-drop-i\"><svg width=\"28\" height=\"28\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 28V4\"/><path d=\"m6 10 6-6 6 6\"/><path d=\"M4 20h28\"/></svg></span><h3>Drop a voice recording</h3><p>WAV, MP3, FLAC, OGG, M4A · up to 200 MB</p><span class=\"ds-pick\">Choose a file</span></div>",
+      "css": ":host{--bg:#090c11;--panel:#0f141b;--panel-2:#131a23;--line:#1f2834;--line-2:#2a3544;--ink:#e8edf2;--dim:#8d99a8;--faint:#7a8696;--off:#141c26;--go:#3df2a0;--go-ink:#04140c;--ai:#ff4fa3;--pro:#36d6f5;--err:#ff8a7a;--display:\"Michroma\",\"Arial Narrow\",sans-serif;--sans:\"Hanken Grotesk\",ui-sans-serif,system-ui,sans-serif;--mono:\"Martian Mono\",ui-monospace,\"SF Mono\",Menlo,monospace;--r:10px;--fast:130ms;--ease-out:cubic-bezier(.16,1,.3,1)} .ds-drop{border:1px dashed var(--line-2);border-radius:var(--r);padding:32px 24px;text-align:center;cursor:pointer;background:var(--bg);color:var(--ink);font-family:var(--sans);transition:border-color var(--fast) ease-out,background var(--fast) ease-out,transform var(--fast) ease-out} .ds-drop:active{transform:scale(.99)} .ds-drop:focus-visible{outline:2px solid var(--go);outline-offset:3px} .ds-drop-i{display:block;color:var(--go);margin-bottom:12px} .ds-drop h3{margin:0 0 4px;font:600 18px/1.3 var(--sans)} .ds-drop p{margin:0;color:var(--dim);font-size:13px} .ds-pick{display:inline-block;margin-top:16px;background:var(--go);color:var(--go-ink);font-weight:600;font-size:15px;padding:10px 18px;border-radius:8px} @media (hover:hover){.ds-drop:hover{border-color:var(--go);background:#0b1512} .ds-drop:hover .ds-pick{background:#62f7b6}}"
+    },
+    {
+      "name": "Segmented Analyser",
+      "kind": "custom",
+      "refersTo": "panel",
+      "description": "Signature: segmented LED bars with the identity bands bracketed in magenta (static illustration of the canvas component).",
+      "html": "<figure class=\"ds-scope\"><div class=\"ds-scope-h\"><b>Spectrum</b><span>illustration</span></div><div class=\"ds-bars\"><i style=\"height:40%\"></i><i style=\"height:55%\"></i><i style=\"height:70%\"></i><i style=\"height:62%\"></i><i style=\"height:48%\"></i><i style=\"height:58%\"></i><i style=\"height:66%\"></i><i style=\"height:52%\"></i><i style=\"height:44%\"></i><i style=\"height:50%\"></i><i style=\"height:38%\"></i><i style=\"height:30%\"></i><span class=\"ds-br\"></span></div><div class=\"ds-scale\"><span>low</span><span class=\"ds-id\">identity · the thread</span><span>high</span></div></figure>",
+      "css": ":host{--bg:#090c11;--panel:#0f141b;--panel-2:#131a23;--line:#1f2834;--line-2:#2a3544;--ink:#e8edf2;--dim:#8d99a8;--faint:#7a8696;--off:#141c26;--go:#3df2a0;--go-ink:#04140c;--ai:#ff4fa3;--pro:#36d6f5;--err:#ff8a7a;--display:\"Michroma\",\"Arial Narrow\",sans-serif;--sans:\"Hanken Grotesk\",ui-sans-serif,system-ui,sans-serif;--mono:\"Martian Mono\",ui-monospace,\"SF Mono\",Menlo,monospace;--r:10px;--fast:130ms;--ease-out:cubic-bezier(.16,1,.3,1)} .ds-scope{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:24px 24px 16px} .ds-scope-h{display:flex;justify-content:space-between;font:400 12px/1.4 var(--mono);color:var(--faint);text-transform:uppercase;letter-spacing:.08em;margin-bottom:16px} .ds-scope-h b{color:var(--dim);font-weight:500} .ds-bars{position:relative;display:flex;align-items:flex-end;gap:3px;height:120px} .ds-bars i{flex:1;background:repeating-linear-gradient(0deg,var(--go) 0 3px,transparent 3px 5px)} .ds-bars i:nth-child(n+7):nth-child(-n+10){border-top:3px solid var(--ai)} .ds-br{position:absolute;left:50%;width:33.3%;top:-6px;bottom:0;border:1px solid var(--ai);border-bottom:0;border-radius:4px 4px 0 0;opacity:.55} .ds-scale{display:flex;justify-content:space-between;margin-top:12px;font:400 12px/1.4 var(--mono);color:var(--faint)} .ds-id{color:var(--ai);border-top:1px solid currentColor;padding-top:4px}"
+    },
+    {
+      "name": "Readout with Segment Meter",
+      "kind": "card",
+      "refersTo": "meter",
+      "description": "Signature: swatch-keyed readout panel with big mono number and a masked segment meter with threshold tick.",
+      "html": "<div class=\"ds-read\"><div class=\"ds-k\"><span class=\"ds-sw\"></span>What the cloning AI hears</div><div class=\"ds-n\">-0.947</div><div class=\"ds-d\">opposite identity: the clone would be a different person</div><div class=\"ds-meter\"><i></i><b></b></div><div class=\"ds-ms\"><span>-1</span><span>0.25</span><span>1</span></div></div>",
+      "css": ":host{--bg:#090c11;--panel:#0f141b;--panel-2:#131a23;--line:#1f2834;--line-2:#2a3544;--ink:#e8edf2;--dim:#8d99a8;--faint:#7a8696;--off:#141c26;--go:#3df2a0;--go-ink:#04140c;--ai:#ff4fa3;--pro:#36d6f5;--err:#ff8a7a;--display:\"Michroma\",\"Arial Narrow\",sans-serif;--sans:\"Hanken Grotesk\",ui-sans-serif,system-ui,sans-serif;--mono:\"Martian Mono\",ui-monospace,\"SF Mono\",Menlo,monospace;--r:10px;--fast:130ms;--ease-out:cubic-bezier(.16,1,.3,1)} .ds-read{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:24px;color:var(--ink);font-family:var(--sans)} .ds-k{font-size:14px;font-weight:500;color:var(--dim);display:flex;align-items:center;gap:8px} .ds-sw{width:10px;height:10px;border-radius:2px;background:var(--ai)} .ds-n{font:500 48px/1 var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.03em;margin:16px 0 12px;color:var(--ai)} .ds-d{font-size:14px;color:var(--dim)} .ds-meter{position:relative;height:10px;border-radius:2px;margin-top:16px;background:repeating-linear-gradient(90deg,var(--off) 0 6px,transparent 6px 8px)} .ds-meter i{position:absolute;inset:0;background:var(--ai);transform-origin:left;transform:scaleX(.03);-webkit-mask:repeating-linear-gradient(90deg,#000 0 6px,transparent 6px 8px);mask:repeating-linear-gradient(90deg,#000 0 6px,transparent 6px 8px)} .ds-meter b{position:absolute;top:-4px;bottom:-4px;left:62.5%;width:2px;background:var(--ink);border-radius:1px} .ds-ms{display:flex;justify-content:space-between;margin-top:8px;font:400 12px/1 var(--mono);color:var(--faint)} .ds-ms span:nth-child(2){color:var(--dim)}"
+    },
+    {
+      "name": "A/B Transport",
+      "kind": "custom",
+      "refersTo": "player",
+      "description": "Authored player: play button, segmented seek track, tabular mono time.",
+      "html": "<div class=\"ds-ab\"><h4><span class=\"ds-sw2\"></span>Protected</h4><div class=\"ds-player\"><button class=\"ds-play\" type=\"button\" aria-label=\"Play protected\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z\"/></svg></button><div class=\"ds-track\" role=\"slider\" tabindex=\"0\" aria-label=\"Seek\" aria-valuemin=\"0\" aria-valuemax=\"100\" aria-valuenow=\"40\"><i></i></div><span class=\"ds-t\">0:12 / 0:30</span></div></div>",
+      "css": ":host{--bg:#090c11;--panel:#0f141b;--panel-2:#131a23;--line:#1f2834;--line-2:#2a3544;--ink:#e8edf2;--dim:#8d99a8;--faint:#7a8696;--off:#141c26;--go:#3df2a0;--go-ink:#04140c;--ai:#ff4fa3;--pro:#36d6f5;--err:#ff8a7a;--display:\"Michroma\",\"Arial Narrow\",sans-serif;--sans:\"Hanken Grotesk\",ui-sans-serif,system-ui,sans-serif;--mono:\"Martian Mono\",ui-monospace,\"SF Mono\",Menlo,monospace;--r:10px;--fast:130ms;--ease-out:cubic-bezier(.16,1,.3,1)} .ds-ab{color:var(--ink);font-family:var(--sans)} .ds-ab h4{margin:0 0 8px;font:500 14px/1.3 var(--sans);display:flex;align-items:center;gap:8px} .ds-sw2{width:10px;height:10px;border-radius:2px;background:var(--pro)} .ds-player{display:flex;align-items:center;gap:12px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:4px 12px 4px 4px} .ds-play{width:36px;height:36px;flex:none;display:grid;place-items:center;border-radius:6px;border:0;cursor:pointer;background:var(--panel-2);color:var(--ink);transition:background var(--fast) ease-out,transform var(--fast) ease-out} .ds-play:active{transform:scale(.94)} .ds-play:focus-visible,.ds-track:focus-visible{outline:2px solid var(--go);outline-offset:3px} @media (hover:hover){.ds-play:hover{background:var(--line-2)}} .ds-track{position:relative;flex:1;height:14px;cursor:pointer;background:repeating-linear-gradient(90deg,var(--off) 0 4px,transparent 4px 6px) center/100% 8px no-repeat} .ds-track i{position:absolute;left:0;right:0;top:3px;height:8px;transform-origin:left;transform:scaleX(.4);background:var(--ink);-webkit-mask:repeating-linear-gradient(90deg,#000 0 4px,transparent 4px 6px);mask:repeating-linear-gradient(90deg,#000 0 4px,transparent 4px 6px)} .ds-t{font:400 12px/1 var(--mono);color:var(--dim);font-variant-numeric:tabular-nums;min-width:74px;text-align:right}"
+    },
+    {
+      "name": "Status Pill",
+      "kind": "chip",
+      "refersTo": "pill",
+      "description": "Pass/check verdict on a measurement row.",
+      "html": "<span class=\"ds-pill ds-g\">pass</span> <span class=\"ds-pill ds-r\">check</span>",
+      "css": ":host{--bg:#090c11;--panel:#0f141b;--panel-2:#131a23;--line:#1f2834;--line-2:#2a3544;--ink:#e8edf2;--dim:#8d99a8;--faint:#7a8696;--off:#141c26;--go:#3df2a0;--go-ink:#04140c;--ai:#ff4fa3;--pro:#36d6f5;--err:#ff8a7a;--display:\"Michroma\",\"Arial Narrow\",sans-serif;--sans:\"Hanken Grotesk\",ui-sans-serif,system-ui,sans-serif;--mono:\"Martian Mono\",ui-monospace,\"SF Mono\",Menlo,monospace;--r:10px;--fast:130ms;--ease-out:cubic-bezier(.16,1,.3,1)} .ds-pill{display:inline-block;font:500 12px/1 var(--mono);text-transform:uppercase;letter-spacing:.06em;padding:5px 8px;border-radius:4px;border:1px solid} .ds-g{color:var(--go);border-color:#1d5a40} .ds-r{color:var(--err);border-color:#6b3a33}"
+    },
+    {
+      "name": "Faceplate",
+      "kind": "nav",
+      "refersTo": "panel",
+      "description": "Top strip: wordmark, tagline, engine LED.",
+      "html": "<header class=\"ds-plate\"><span class=\"ds-mark\">SILSILA</span><span class=\"ds-tag\">for the sake of good noise</span><span class=\"ds-eng\"><span class=\"ds-led\"></span>engine ready · T4</span></header>",
+      "css": ":host{--bg:#090c11;--panel:#0f141b;--panel-2:#131a23;--line:#1f2834;--line-2:#2a3544;--ink:#e8edf2;--dim:#8d99a8;--faint:#7a8696;--off:#141c26;--go:#3df2a0;--go-ink:#04140c;--ai:#ff4fa3;--pro:#36d6f5;--err:#ff8a7a;--display:\"Michroma\",\"Arial Narrow\",sans-serif;--sans:\"Hanken Grotesk\",ui-sans-serif,system-ui,sans-serif;--mono:\"Martian Mono\",ui-monospace,\"SF Mono\",Menlo,monospace;--r:10px;--fast:130ms;--ease-out:cubic-bezier(.16,1,.3,1)} .ds-plate{display:flex;align-items:center;gap:24px;min-height:64px;padding:0 24px;background:var(--bg);border-bottom:1px solid var(--line);color:var(--ink)} .ds-mark{font:400 17px/1 var(--display);letter-spacing:.32em} .ds-tag{color:var(--dim);font:400 14px/1 var(--sans)} .ds-eng{margin-left:auto;display:flex;align-items:center;gap:8px;font:400 12px/1.2 var(--mono);color:var(--dim)} .ds-led{width:8px;height:8px;border-radius:50%;background:var(--go)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Hi-fi Analyser",
+    "overview": "The page is a piece of audio test equipment pointed at your voice. A blue-black instrument ground carries lifted panels like the faceplates of a rack unit, and the story is told by the instrument's own readings: segmented LED bars, a bracket over the speaker-identity bands, big monospaced readouts, segmented meters with a threshold tick. It shows where the thread sits instead of describing it. The page refuses the generic AI-audio-tool page of a headline, an upload card and a row of feature cards.\n\nColour belongs to the data, not the chrome. Text and panels stay neutral (ink, dim, faint on two panel tones); the three signal colours only appear in marks that carry meaning: bars, meters, waveforms, swatches, band labels, status pills and LEDs. The one exception is the single primary action, which borrows the \"what you hear\" green because protecting the file is the thing you hear stays intact.\n\nType is split by job. Michroma, a wide faceplate face, labels the instrument (wordmark, headline, section plates). Hanken Grotesk carries every sentence a creator reads. Martian Mono carries every number, band label and status line, so the evidence always looks measured.",
+    "keyCharacteristics": [
+      "Blue-black instrument ground with two lifted panel tones and 1px hairline borders; no shadows.",
+      "Segmented LED bars and masked segment meters as the house data mark.",
+      "Three signal colours with fixed meanings: green heard, magenta AI-heard and the thread, cyan the protected trace.",
+      "Michroma plates, Hanken Grotesk prose, Martian Mono numbers.",
+      "Quiet, short motion: one staggered rise on load, one staggered reveal when results land, then the analyser is the only thing that moves."
+    ],
+    "rules": [
+      {
+        "name": "The Data-Only Colour Rule",
+        "body": "Signal colours appear only in data marks and in the elements that key them (swatches, band labels, pills, LEDs); headings, prose and panels stay neutral. The single primary action is the only green surface that is not data.",
+        "section": "colors"
+      },
+      {
+        "name": "The Fixed Meaning Rule",
+        "body": "Green is always what you hear, magenta is always what the AI hears or the thread, cyan is always the protected trace. A colour never changes meaning between hero, processing and results, and every coloured mark that needs explaining is keyed by a 10px swatch (`.sw`) in the adjacent label.",
+        "section": "colors"
+      },
+      {
+        "name": "The Measured Number Rule",
+        "body": "Every numeral the product reports is Martian Mono with `font-variant-numeric: tabular-nums`. Prose never carries a metric in the sans face except inside the plain-language guide.",
+        "section": "typography"
+      },
+      {
+        "name": "The Instrument Early Rule",
+        "body": "On narrow screens the order is headline, lede, a short labelled analyser strip, then the deck: the instrument appears before the upload, and both fit in the first phone screen.",
+        "section": "layout"
+      },
+      {
+        "name": "The No-Shadow Rule",
+        "body": "No drop shadows anywhere. If something needs to read as raised, move it one tone up (bg, panel, panel-2) and give it a hairline.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** keep text and panels neutral and put Signal Green (#3df2a0), Thread Magenta (#ff4fa3) and Protected Cyan (#36d6f5) only into data marks and the swatches, labels, pills and LEDs that key them.",
+      "**Do** key every coloured mark with a 10px swatch (2px radius) in its label.",
+      "**Do** draw new data as segmented marks (3px or 6px lit segments with 2px gaps on the Unlit Segment #141c26), matching the analyser and meters.",
+      "**Do** set every number in Martian Mono with tabular figures.",
+      "**Do** use the s1 to s9 spacing scale and the 10/8/6/4/2px radius set.",
+      "**Do** put hover styles inside `@media (hover:hover)` so taps never leave sticky states.",
+      "**Do** use the 130ms ease-out (`--fast`) for control feedback and the `--ease-out` curve (cubic-bezier(.16,1,.3,1)) for anything that travels.",
+      "**Do** give every animation a reduced-motion path that lands on the final state, and render the analyser as a still frame when motion is reduced."
+    ],
+    "donts": [
+      "**Don't** colour headings, prose or panel backgrounds with a signal colour, and don't add a second filled primary button to a view.",
+      "**Don't** reassign a signal colour's meaning (cyan for a status, magenta for an action, green for decoration).",
+      "**Don't** add drop shadows, glows or gradients to lift surfaces; step the tone and add a hairline.",
+      "**Don't** fall back to native audio controls or smooth, unsegmented progress fills for results data.",
+      "**Don't** add a row of feature cards or a generic upload card above the fold; the analyser carries the explanation.",
+      "**Don't** set prose in Michroma or numbers in Hanken Grotesk.",
+      "**Don't** add motion that loops outside live state: only the analyser, the warming LED and the recording dot move continuously."
+    ]
+  }
+}
