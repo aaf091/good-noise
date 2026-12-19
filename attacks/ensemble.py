@@ -26,6 +26,13 @@ What this does differently
 
 The mel and KL-to-noise terms from `combine` are deliberately left out: they
 reward audible change without targeting identity.
+
+Fixed-budget mode
+-----------------
+Set `snr_db` (e.g. 25) to spend a fixed amount of noise instead: the attack then
+pushes every encoder as far down as it can while keeping the perturbation's
+energy at exactly that SNR (an L2 ball). This is for experiments that compare
+the attack against random noise of the same loudness.
 """
 
 from pathlib import Path
@@ -142,6 +149,9 @@ class EnsembleAttack(BaseAttack):
         self.shrink = float(e.get("shrink", 0.95))      # scale applied once all targets are met
         self.margin = float(e.get("margin", 0.05))      # aim this far (relative) below each target
         self.verbose = bool(e.get("verbose", True))
+        snr = e.get("snr_db")
+        self.snr_db: Optional[float] = None if snr is None else float(snr)  # fixed-budget mode
+        self.budget_step = float(e.get("budget_step", 0.1))  # step size as a fraction of the budget
         self.encoder_names: List[str] = list(e.get("encoders", ["ecapa", "xvector", "wavlm"]))
         self.targets: Dict[str, float] = {n: float(e.get("targets", {}).get(n, DEFAULT_TARGETS[n]))
                                           for n in self.encoder_names}
@@ -167,6 +177,8 @@ class EnsembleAttack(BaseAttack):
         clean = self.embed_all(x)
         names = self.encoder_names
         tgt = torch.tensor([self.targets[n] for n in names], device=self.device)
+        if self.snr_db is not None:
+            return self._apply_fixed_budget(waveform, x, clean, tgt)
         aim = tgt - self.margin * (1.0 - tgt)          # hinge point, slightly under target
         scale = (1.0 - aim).clamp_min(1e-3)            # makes encoders' hinge terms comparable
 
@@ -205,13 +217,47 @@ class EnsembleAttack(BaseAttack):
 
         success = best_delta is not None
         final = best_delta if success else delta.detach()
-        x_protected = (x + final).clamp(-1.0, 1.0)
+        return self._finish(waveform, x, final, clean, success, first_success)
 
-        with torch.no_grad():
-            final_sims = self._similarities(x_protected, clean).tolist()
+    def _apply_fixed_budget(self, waveform, x, clean, tgt):
+        """Minimise every encoder's similarity with the noise held at `snr_db`."""
+        budget = float(x.pow(2).mean().sqrt()) * 10 ** (-self.snr_db / 20)   # RMS of the noise
+        scale = (1.0 - tgt).clamp_min(1e-3)    # puts encoders with high baseline similarity on par
+        n = x.numel()
+        delta = torch.zeros_like(x)
+        velocity = torch.zeros_like(x)
+        best_delta, best_loss = None, float("inf")
+        for _ in range(self.iterations):
+            delta.requires_grad_(True)
+            sims = self._similarities((x + delta).clamp(-1.0, 1.0), clean)
+            loss = ((sims - tgt) / scale).sum()
+            if float(loss.detach()) < best_loss and float(delta.detach().pow(2).mean().sqrt()) > 0:
+                best_loss, best_delta = float(loss.detach()), delta.detach().clone()
+            grad, = torch.autograd.grad(loss, delta)
+            with torch.no_grad():
+                g = grad * (n ** 0.5) / grad.norm().clamp_min(1e-12)
+                velocity = self.momentum * velocity + g
+                step = self.budget_step * budget
+                delta = delta.detach() - step * velocity / velocity.pow(2).mean().sqrt().clamp_min(1e-12)
+                rms = float(delta.pow(2).mean().sqrt())
+                if rms > budget:                       # project back onto the L2 ball
+                    delta = delta * (budget / rms)
+                delta = (x + delta).clamp(-1.0, 1.0) - x
+        with torch.no_grad():                          # the last step was never scored
+            last_loss = float(((self._similarities((x + delta).clamp(-1.0, 1.0), clean) - tgt) / scale).sum())
+            final = delta if (best_delta is None or last_loss <= best_loss) else best_delta
+            success = bool((self._similarities((x + final).clamp(-1.0, 1.0), clean) < tgt).all())
+        return self._finish(waveform, x, final, clean, success, None)
+
+    @torch.no_grad()
+    def _finish(self, waveform, x, final, clean, success, first_success):
+        names = self.encoder_names
+        x_protected = (x + final).clamp(-1.0, 1.0)
+        final_sims = self._similarities(x_protected, clean).tolist()
         self.last_report = {
             "success": success,
             "first_success_step": first_success,
+            "mode": "adaptive" if self.snr_db is None else f"fixed {self.snr_db:g} dB",
             "snr_db": self._snr_db(x, x_protected),
             "delta_rms": float(final.pow(2).mean().sqrt()),
             "delta_peak": float(final.abs().max()),
@@ -221,7 +267,8 @@ class EnsembleAttack(BaseAttack):
         if self.verbose:
             sims_txt = "  ".join(f"{k}={v:+.3f}(<{self.targets[k]:.2f})"
                                  for k, v in self.last_report["similarity"].items())
-            print(f"  [ensemble] {'met all targets' if success else 'DID NOT meet all targets'} "
+            print(f"  [ensemble {self.last_report['mode']}] "
+                  f"{'met all targets' if success else 'DID NOT meet all targets'} "
                   f"| SNR={self.last_report['snr_db']:.1f} dB | {sims_txt}")
 
         return x_protected.squeeze(0) if waveform.dim() == 1 else x_protected

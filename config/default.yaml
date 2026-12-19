@@ -85,6 +85,7 @@ attacks:
     iterations: 200
     shrink: 0.95        # once every target is met, scale the perturbation by this and retry
     margin: 0.05        # aim slightly below each target
+    snr_db: null        # set e.g. 25 to spend a fixed noise budget instead of stopping at targets
 
   spectral_filter:
     # Noise-free ClearMask-style attack: no added perturbation
