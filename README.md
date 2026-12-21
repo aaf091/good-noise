@@ -8,8 +8,9 @@
 >
 > - Adversarial noise does more than plain noise, but attacks on speaker-verification models barely transfer to real clones.
 > - Attacking a cloner's **own** voice conditioning works on that cloner: XTTS-v2 clone identification drops from 95% to 17%, and OpenVoice v2 from 83% to 2%.
-> - That protection **does not transfer** to other cloners. F5-TTS, an in-context cloner with no speaker encoder, resisted every attack, including a white-box attack on F5 itself at 30 dB.
-> - At useful strength the noise is audible, mostly as hiss in the pauses.
+> - That protection **does not transfer** to other cloners. F5-TTS, an in-context cloner with no speaker encoder, resisted every attack. Even a white-box attack on F5 itself fails at 15 dB, and more optimisation steps don't help.
+> - The XTTS attack still passes at 35 dB (PESQ 3.24, noise below the room tone in pauses), but MP3, denoising or band-limiting removes it.
+> - The OpenVoice + CAM++ attack, the only one with commercially usable models, survives MP3 and band-limiting.
 >
 > Details are in [Research findings](#research-findings-ensemble-attack-branch) below.
 
@@ -50,18 +51,56 @@ What this shows:
 2. **Attacks on speaker-verification models transfer weakly.** The ECAPA + x-vector + WavLM ensemble has a large effect only on judges from the same model family. It never reaches the pass bar on Resemblyzer.
 3. **Conditioning attacks work on their own cloner.** Attacking what XTTS-v2 or OpenVoice v2 actually condition on passes the bar at 30 dB, close to saturation.
 4. **Protection does not transfer between cloners.** Each conditioning attack defeats the cloner it was built against and almost nothing else. Encoder-based cloners don't share a weakness.
-5. **In-context cloners resist.** F5-TTS copies the reference spectrogram in context. A white-box attack on F5's flow-matching loss at 30 dB lowered its loss only ~6% and clone ID only from 0.98 to 0.92 (it still beats matched noise on all three judges). SafeSpeech reports F5 protection at about 7.7 dB SNR, which is much louder.
-6. **Quality is a real cost.** At 30 dB, PESQ is about 2.7 and the noise sits above the pause floor (−50 dBFS), so it is a faint hiss, not inaudible. At 20–25 dB it is clearly audible.
-7. **Judges disagree.** ResNet and UniSpeech-SAT often drop far more than Resemblyzer, even for the F5 attack, which uses no speaker encoder. So Resemblyzer may simply be the least sensitive judge.
+5. **In-context cloners resist.** F5-TTS copies the reference spectrogram in context. A white-box attack on F5's flow-matching loss lowers clone ID only from 0.98 to 0.92 at 30 dB and 0.47 at 15 dB (stage A below), and 600 steps do no better than 200 (stage D). SafeSpeech reports F5 protection at about 7.7 dB SNR.
+6. **Quality depends on the target.** Against XTTS, 35 dB is enough (PESQ 3.24, noise below the room tone in pauses). At 30 dB the noise is a faint hiss; at 20–25 dB it is clearly audible.
+7. **Robustness depends on the attack.** The XTTS attack does not survive MP3, denoising or band-limiting. The OpenVoice + CAM++ attack survives MP3 and band-limiting (stage B).
+8. **Judges disagree.** ResNet and UniSpeech-SAT often drop far more than Resemblyzer. UniSpeech-SAT is thrown by noise alone (matched noise at 15 dB drops it from 0.92 to 0.66, while Resemblyzer stays at 0.95), so Resemblyzer is the more conservative judge.
+
+### Multistage run: noise level, clean-up and optimisation (stages A–D)
+
+From `experiments/colab_multistage_eval.ipynb`. All figures are Resemblyzer clone ID; pass bar < 0.40.
+
+**A. How much noise does it take to stop F5-TTS?** More than 15 dB.
+
+| F5 attack | Clone ID (matched noise) | PESQ | Noise in pauses | Clones closer to the decoy |
+|---|---|---|---|---|
+| 30 dB | 0.92 (0.98) | 2.75 | −46.7 dBFS | 0% |
+| 25 dB | 0.80 (0.98) | 2.22 | −41.7 dBFS | 2% |
+| 20 dB | 0.67 (1.00) | 1.72 | −37.0 dBFS | 31% |
+| 15 dB | 0.47 (0.95) | 1.37 | −32.2 dBFS | 56% |
+
+The attack beats matched noise at every level, and the gap widens as it gets louder. At 15 dB most clones sound more like the decoy than the real speaker. But no level passes. The trend crosses the bar at about 13 dB, where the noise is plainly audible. That is consistent with SafeSpeech's ~7.7 dB for F5.
+
+**B. Does protection survive clean-up?** It depends on the attack.
+
+| Attack → cloner | None | MP3 64k | Denoise | 8 kHz band-limit |
+|---|---|---|---|---|
+| XTTS attack (30 dB) → XTTS | 0.17 | 0.58 | 0.64 (clean 0.67) | 0.50 |
+| OpenVoice + CAM++ (30 dB) → OpenVoice | 0.02 | **0.17** | 0.31 (clean 0.30) | **0.06** (clean 0.52) |
+| F5 attack (15 dB) → F5 | 0.47 | 0.48 | 0.58 | 0.48 |
+
+- The XTTS attack is removed by all three clean-ups. Denoising wipes it out completely.
+- The OpenVoice + CAM++ attack survives MP3 (all three judges agree) and band-limiting. The denoise result is inconclusive, because denoising alone breaks OpenVoice cloning (0.83 → 0.30).
+- These are light clean-ups. DeepFilterNet and diffusion purification are untested.
+
+**C. How quiet can the XTTS attack go?** 35 dB.
+
+| XTTS attack | Clone ID (matched noise) | PESQ (noise) | Noise in pauses |
+|---|---|---|---|
+| 40 dB | 0.47 (0.98), narrowly fails | 3.72 (4.03) | −56.2 dBFS |
+| **35 dB** | **0.25 (0.94), passes** | **3.24** (3.58) | **−51.8 dBFS** |
+| 30 dB | 0.17 (0.89) | 2.70 (2.98) | −47.1 dBFS |
+
+At 35 dB the noise in pauses sits below the recording's own room tone (−50 dBFS). This is the quietest passing result so far. It has not been checked with a listening test.
+
+**D. Do more optimisation steps help against F5?** No. 600 steps at 30 dB gave the same result as 200: clone ID 0.92 both times, and F5 loss drop 6.2% against 6.3%. The optimiser has converged. The limit is the noise budget and the objective, not the number of steps.
 
 ### Not yet known
 
-- How much noise it takes to stop F5-TTS: sweep at 25/20/15 dB, and 600 optimisation steps instead of 200.
-- Whether protection survives clean-up: MP3 at 64 kbps, non-stationary denoising, and 8 kHz band-limiting.
-- Whether quieter XTTS attacks (35 and 40 dB) still pass.
-- A blind listening test, diffusion purification, and more than one seed.
-
-`experiments/colab_multistage_eval.ipynb` runs the first three in one session (stages A–D).
+- Whether the OpenVoice + CAM++ attack still passes at 35–40 dB.
+- Whether attacks survive stronger purification (DeepFilterNet, diffusion).
+- Whether noise that sits only under speech, or is trained against clean-ups (EOT), keeps protection after denoising.
+- A blind listening test, and more than one seed.
 
 ### Experiment files
 
@@ -75,7 +114,7 @@ What this shows:
 | `experiments/open_cond_attack.py`, `colab_cross_cloner_eval.ipynb` | Attack on OpenVoice v2 and CAM++; every attack cloned with every cloner |
 | `experiments/f5_attack.py`, `colab_f5_attack_eval.ipynb` | White-box decoy attack on F5-TTS's flow-matching loss (research only) |
 | `experiments/colab_f5_sweep_eval.ipynb` | F5 attack at 30/25/20/15 dB |
-| `experiments/colab_multistage_eval.ipynb` | Four stages in one run: F5 sweep, purification, quieter XTTS attack, longer F5 optimisation |
+| `experiments/colab_multistage_eval.ipynb` | Four stages in one run: F5 sweep, clean-up (MP3, denoise, band-limit), quieter XTTS attack, longer F5 optimisation |
 | `experiments/colab_safespeech_eval.ipynb` | Runs SafeSpeech unmodified as a baseline (not yet run) |
 
 ### Licences
@@ -244,7 +283,7 @@ Attacks ECAPA, x-vector and WavLM at once. It starts from zero noise, uses a nor
 
 ## Robustness Against Adaptive Attackers
 
-> These ratings are expected robustness based on the literature, not measurements. Purification against real cloners is being tested in stage B of `experiments/colab_multistage_eval.ipynb`.
+> These ratings are expected robustness based on the literature, not measurements. For measured results against real cloners, see stage B in the [research findings](#research-findings-ensemble-attack-branch).
 
 | Attack | vs. Gaussian Denoising | vs. Diffusion Purification | vs. Speech Enhancement |
 |---|---|---|---|
