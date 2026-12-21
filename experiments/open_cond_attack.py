@@ -45,6 +45,9 @@ import torch.nn.functional as F
 import torchaudio
 import torchaudio.compliance.kaldi as kaldi
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from speech_mask import speech_mask  # noqa: E402
+
 SR = 16000
 OV_SR = 22050
 WINDOW_SEC = 10
@@ -150,8 +153,12 @@ class OpenCondAttack:
                                      for name, enc in self.encoders.items()]))
         return torch.stack(rows)
 
-    def apply(self, x_np):
-        """x_np: 16 kHz mono float array → (protected array, report)."""
+    def apply(self, x_np, mask=None):
+        """x_np: 16 kHz mono float array → (protected array, report).
+
+        mask: optional per-sample weights in [0, 1] (see speech_mask.py). The noise is then
+        mask * z, with the same overall SNR budget, so it stays where the mask allows.
+        """
         x_np = np.asarray(x_np, dtype=np.float32)
         if (x_np == 0).mean() > 0.01:
             # Digital silence makes CAM++'s log-fbank gradients blow up there and swamp the step
@@ -164,28 +171,32 @@ class OpenCondAttack:
                      for s, e in self.windows(x.shape[1])]
         budget = float(x.pow(2).mean().sqrt()) * 10 ** (-self.snr_db / 20)
         n = x.numel()
+        m = (torch.ones_like(x) if mask is None else
+             torch.from_numpy(np.asarray(mask, dtype=np.float32)[: x.shape[1]]).unsqueeze(0).to(x.device))
+        m_rms = float(m.pow(2).mean().sqrt().clamp_min(1e-6))
         delta = torch.zeros_like(x)
         velocity = torch.zeros_like(x)
         best_delta, best_loss = None, float("inf")
         for _ in range(self.iterations):
             delta.requires_grad_(True)
-            loss = self.sims((x + delta).clamp(-1.0, 1.0), clean).mean()
-            if float(loss.detach()) < best_loss and float(delta.detach().pow(2).mean().sqrt()) > 0:
+            loss = self.sims((x + m * delta).clamp(-1.0, 1.0), clean).mean()
+            if float(loss.detach()) < best_loss and float((m * delta.detach()).pow(2).mean().sqrt()) > 0:
                 best_loss, best_delta = float(loss.detach()), delta.detach().clone()
             grad, = torch.autograd.grad(loss, delta)
             with torch.no_grad():
                 g = grad * (n ** 0.5) / grad.norm().clamp_min(1e-12)
                 velocity = self.momentum * velocity + g
-                step = self.budget_step * budget
+                step = self.budget_step * budget / m_rms
                 delta = delta.detach() - step * velocity / velocity.pow(2).mean().sqrt().clamp_min(1e-12)
-                rms = float(delta.pow(2).mean().sqrt())
+                rms = float((m * delta).pow(2).mean().sqrt())
                 if rms > budget:
                     delta = delta * (budget / rms)
-                delta = (x + delta).clamp(-1.0, 1.0) - x
+                if mask is None:
+                    delta = (x + delta).clamp(-1.0, 1.0) - x
         with torch.no_grad():
-            last = float(self.sims((x + delta).clamp(-1.0, 1.0), clean).mean())
+            last = float(self.sims((x + m * delta).clamp(-1.0, 1.0), clean).mean())
             final = delta if (best_delta is None or last <= best_loss) else best_delta
-            prot = (x + final).clamp(-1.0, 1.0)
+            prot = (x + m * final).clamp(-1.0, 1.0)
             sims = self.sims(prot, clean)
             noise = prot - x
             report = {
@@ -239,20 +250,23 @@ def main(argv=None):
     for k, j in enumerate(todo, 1):
         t0 = time.time()
         snr = float(j["snr_db"])
+        masked = j.get("mask") == "speech"
+        assert j.get("mask") in (None, "speech"), f"unknown mask {j.get('mask')!r}"
         if snr not in attacks:
             attacks[snr] = OpenCondAttack(encoders, dev, snr_db=snr, iterations=int(j.get("iterations", 200)))
         x, sr = sf.read(j["in"], dtype="float32")
         assert sr == SR and x.ndim == 1, f"{j['in']}: expected 16 kHz mono"
-        prot, report = attacks[snr].apply(x)
+        prot, report = attacks[snr].apply(x, speech_mask(x) if masked else None)
         sf.write(j["out"] + ".part", prot, SR, format="WAV", subtype="FLOAT")
         os.replace(j["out"] + ".part", j["out"])
         for name, enc in encoders.items():     # read back through the official code paths
             report[f"{name}_sim"] = float(F.cosine_similarity(
                 enc.official(j["out"]).cpu(), enc.official(j["in"]).cpu(), dim=-1))
         report["seconds"] = round(time.time() - t0, 1)
-        log[j["id"] + f"@{snr:g}"] = report
+        report["mask"] = "speech" if masked else None
+        log[j["id"] + f"@{snr:g}" + ("+speech" if masked else "")] = report
         json.dump(log, open(args.log, "w"), indent=1)
-        print(f"[{k}/{len(todo)}] {j['id']} @ {snr:g} dB  SNR {report['snr_db']:.1f}  "
+        print(f"[{k}/{len(todo)}] {j['id']} @ {snr:g} dB{' speech-masked' if masked else ''}  SNR {report['snr_db']:.1f}  "
               f"OpenVoice sim {report['openvoice_sim']:+.3f}  CAM++ sim {report['campplus_sim']:+.3f}  "
               f"({report['seconds']:.0f}s)", flush=True)
 

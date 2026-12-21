@@ -42,6 +42,9 @@ import torch.nn.functional as F
 import torchaudio
 
 XTTS_SR = 22050
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from speech_mask import speech_mask  # noqa: E402
+
 SR = 16000
 MIN_CHUNK_SEC = 0.33   # XTTS skips GPT chunks shorter than this
 
@@ -131,36 +134,44 @@ class XttsCondAttack:
     def _loss(self, sims):
         return (self.w_spk * sims[:, 0] + self.w_gpt * sims[:, 1]).mean()
 
-    def apply(self, x_np):
-        """x_np: 16 kHz mono float array → (protected array, report)."""
+    def apply(self, x_np, mask=None):
+        """x_np: 16 kHz mono float array → (protected array, report).
+
+        mask: optional per-sample weights in [0, 1] (see speech_mask.py). The noise is then
+        mask * z, with the same overall SNR budget, so it stays where the mask allows.
+        """
         dev = self.cond.device
         x = torch.from_numpy(np.asarray(x_np, dtype=np.float32)).unsqueeze(0).to(dev)
         with torch.no_grad():
             clean = [self.cond.latents(x[:, s:e]) for s, e in self._windows(x.shape[1])]
         budget = float(x.pow(2).mean().sqrt()) * 10 ** (-self.snr_db / 20)
         n = x.numel()
+        m = (torch.ones_like(x) if mask is None else
+             torch.from_numpy(np.asarray(mask, dtype=np.float32)[: x.shape[1]]).unsqueeze(0).to(x.device))
+        m_rms = float(m.pow(2).mean().sqrt().clamp_min(1e-6))
         delta = torch.zeros_like(x)
         velocity = torch.zeros_like(x)
         best_delta, best_loss = None, float("inf")
         for _ in range(self.iterations):
             delta.requires_grad_(True)
-            loss = self._loss(self._sims((x + delta).clamp(-1.0, 1.0), clean))
-            if float(loss.detach()) < best_loss and float(delta.detach().pow(2).mean().sqrt()) > 0:
+            loss = self._loss(self._sims((x + m * delta).clamp(-1.0, 1.0), clean))
+            if float(loss.detach()) < best_loss and float((m * delta.detach()).pow(2).mean().sqrt()) > 0:
                 best_loss, best_delta = float(loss.detach()), delta.detach().clone()
             grad, = torch.autograd.grad(loss, delta)
             with torch.no_grad():
                 g = grad * (n ** 0.5) / grad.norm().clamp_min(1e-12)
                 velocity = self.momentum * velocity + g
-                step = self.budget_step * budget
+                step = self.budget_step * budget / m_rms
                 delta = delta.detach() - step * velocity / velocity.pow(2).mean().sqrt().clamp_min(1e-12)
-                rms = float(delta.pow(2).mean().sqrt())
+                rms = float((m * delta).pow(2).mean().sqrt())
                 if rms > budget:
                     delta = delta * (budget / rms)
-                delta = (x + delta).clamp(-1.0, 1.0) - x
+                if mask is None:
+                    delta = (x + delta).clamp(-1.0, 1.0) - x
         with torch.no_grad():
-            last = float(self._loss(self._sims((x + delta).clamp(-1.0, 1.0), clean)))
+            last = float(self._loss(self._sims((x + m * delta).clamp(-1.0, 1.0), clean)))
             final = delta if (best_delta is None or last <= best_loss) else best_delta
-            prot = (x + final).clamp(-1.0, 1.0)
+            prot = (x + m * final).clamp(-1.0, 1.0)
             sims = self._sims(prot, clean)
             noise = prot - x
             report = {
@@ -191,6 +202,8 @@ def main(jobs_path, log_path):
     for k, j in enumerate(todo, 1):
         t0 = time.time()
         snr = float(j["snr_db"])
+        masked = j.get("mask") == "speech"
+        assert j.get("mask") in (None, "speech"), f"unknown mask {j.get('mask')!r}"
         if snr not in attacks:
             attacks[snr] = XttsCondAttack(model, snr_db=snr, iterations=int(j.get("iterations", 200)))
         atk = attacks[snr]
@@ -205,16 +218,17 @@ def main(jobs_path, log_path):
                   flush=True)
             assert float(s) > 0.99 and float(g) > 0.99, "differentiable replica doesn't match XTTS"
             checked = True
-        prot, report = atk.apply(x)
+        prot, report = atk.apply(x, speech_mask(x) if masked else None)
         sf.write(j["out"] + ".part", prot, SR, format="WAV", subtype="FLOAT")
         os.replace(j["out"] + ".part", j["out"])
         cs, cg = atk.cond.official(j["in"])
         ps, pg = atk.cond.official(j["out"])
         s, g = similarity(ps, pg, cs, cg)
         report |= {"xtts_spk_sim": float(s), "xtts_gpt_sim": float(g), "seconds": round(time.time() - t0, 1)}
-        log[j["id"] + f"@{snr:g}"] = report
+        report["mask"] = "speech" if masked else None
+        log[j["id"] + f"@{snr:g}" + ("+speech" if masked else "")] = report
         json.dump(log, open(log_path, "w"), indent=1)
-        print(f"[{k}/{len(todo)}] {j['id']} @ {snr:g} dB  SNR {report['snr_db']:.1f}  "
+        print(f"[{k}/{len(todo)}] {j['id']} @ {snr:g} dB{' speech-masked' if masked else ''}  SNR {report['snr_db']:.1f}  "
               f"XTTS speaker sim {report['xtts_spk_sim']:+.3f}  GPT sim {report['xtts_gpt_sim']:+.3f}  "
               f"({report['seconds']:.0f}s)", flush=True)
 
