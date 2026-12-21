@@ -2,29 +2,109 @@
 
 **Adversarial audio perturbation for artist voice protection.**
 
-Protect your podcast, music, and voice recordings from AI voice cloning and unauthorized training data collection. `good-noise` adds imperceptible adversarial noise to audio files that poisons voice cloning systems — without meaningfully degrading the listening experience.
+`good-noise` adds adversarial noise to a creator's audio so that voice cloners fail to copy the voice. Silsila (`silsila/`) is the web service built on it.
+
+> **Status on the `ensemble-attack` branch (December 2026).** The original headline result below (speaker similarity −0.97) was measured on the same model the attack targets (ECAPA-TDNN), so it is a white-box result. This branch tests the claim properly: real voice clones, scored by speaker models the attack never saw, against a control of random noise with the same loudness and spectrum. The short version:
+>
+> - Adversarial noise does more than plain noise, but attacks on speaker-verification models barely transfer to real clones.
+> - Attacking a cloner's **own** voice conditioning works on that cloner: XTTS-v2 clone identification drops from 95% to 17%, and OpenVoice v2 from 83% to 2%.
+> - That protection **does not transfer** to other cloners. F5-TTS, an in-context cloner with no speaker encoder, resisted every attack, including a white-box attack on F5 itself at 30 dB.
+> - At useful strength the noise is audible, mostly as hiss in the pauses.
+>
+> Details are in [Research findings](#research-findings-ensemble-attack-branch) below.
 
 ---
 
-## Results
+## Research findings (`ensemble-attack` branch)
+
+### How the evaluation works
+
+All experiments run as Colab notebooks in `experiments/` (free or paid T4 GPU).
+
+- **Data:** 32 LibriSpeech test-clean reference clips from 16 speakers.
+- **Cloners:** real zero-shot clones made from clean and protected references with XTTS-v2, OpenVoice v2 and F5-TTS.
+- **Judges:** held-out speaker models (Resemblyzer, ResNet, UniSpeech-SAT; also ECAPA, x-vector and WavLM-SV where relevant). **Clone ID** is the share of clones that a judge assigns to the right speaker out of 16, using nearest centroid.
+- **Pass bar, fixed in advance:** Resemblyzer clone ID below 0.40.
+- **Matched-noise control:** random-phase noise with exactly the attack's magnitude spectrum and loudness. An attack counts as adversarial only if it beats this control, using paired bootstrap 95% confidence intervals per reference, on at least 2 of 3 judges.
+- **Quality:** SNR, segmental SNR, noise level in pauses (dBFS), PESQ.
+
+### Results so far
+
+Resemblyzer clone ID, clean reference → protected reference (pass bar < 0.40). "Seen" means the attack had white-box access to that cloner.
+
+| Attack (30 dB SNR unless noted) | XTTS-v2 | OpenVoice v2 | F5-TTS | PESQ | Noise in pauses |
+|---|---|---|---|---|---|
+| Clean reference | 0.95 | 0.83 | 0.98 | n/a | n/a |
+| `combine` (22 dB) | 0.78 | | | 1.86 | |
+| `ensemble` (adaptive, ~40 dB) | 0.91 | | | 3.86 | |
+| `ensemble` (20 dB) | 0.56 | | | 1.63 | −39.8 dBFS |
+| `ensemble` | 0.91 | 0.77 | 0.94 | 2.69 | −49.6 dBFS |
+| **XTTS conditioning attack** | **0.17 PASS** (seen) | 0.75 | 0.98 | 2.70 | −47.1 dBFS |
+| **OpenVoice + CAM++ attack** | 0.89 | **0.02 PASS** (seen) | 0.98 | 2.75 | −48.1 dBFS |
+| F5 decoy attack | 0.95 | 0.73 | 0.92 (seen) | 2.75 | −46.7 dBFS |
+| Matched noise | 0.84–0.91 | 0.81–0.84 | 0.97–1.00 | 2.88–2.98 | −49.4 dBFS |
+
+What this shows:
+
+1. **The noise is adversarial, not just noisy.** Every attack beats matched noise at the same level, with confidence intervals above zero on the held-out judges.
+2. **Attacks on speaker-verification models transfer weakly.** The ECAPA + x-vector + WavLM ensemble has a large effect only on judges from the same model family. It never reaches the pass bar on Resemblyzer.
+3. **Conditioning attacks work on their own cloner.** Attacking what XTTS-v2 or OpenVoice v2 actually condition on passes the bar at 30 dB, close to saturation.
+4. **Protection does not transfer between cloners.** Each conditioning attack defeats the cloner it was built against and almost nothing else. Encoder-based cloners don't share a weakness.
+5. **In-context cloners resist.** F5-TTS copies the reference spectrogram in context. A white-box attack on F5's flow-matching loss at 30 dB lowered its loss only ~6% and clone ID only from 0.98 to 0.92 (it still beats matched noise on all three judges). SafeSpeech reports F5 protection at about 7.7 dB SNR, which is much louder.
+6. **Quality is a real cost.** At 30 dB, PESQ is about 2.7 and the noise sits above the pause floor (−50 dBFS), so it is a faint hiss, not inaudible. At 20–25 dB it is clearly audible.
+7. **Judges disagree.** ResNet and UniSpeech-SAT often drop far more than Resemblyzer, even for the F5 attack, which uses no speaker encoder. So Resemblyzer may simply be the least sensitive judge.
+
+### Not yet known
+
+- How much noise it takes to stop F5-TTS: sweep at 25/20/15 dB, and 600 optimisation steps instead of 200.
+- Whether protection survives clean-up: MP3 at 64 kbps, non-stationary denoising, and 8 kHz band-limiting.
+- Whether quieter XTTS attacks (35 and 40 dB) still pass.
+- A blind listening test, diffusion purification, and more than one seed.
+
+`experiments/colab_multistage_eval.ipynb` runs the first three in one session (stages A–D).
+
+### Experiment files
+
+| File | What it does |
+|---|---|
+| `attacks/ensemble.py` | ECAPA + x-vector + WavLM attack: normalised-gradient optimiser with momentum, adaptive or fixed-SNR mode |
+| `experiments/colab_transfer_eval.ipynb` | First transfer test of `combine` on real XTTS clones |
+| `experiments/colab_ensemble_eval.ipynb` | `combine` vs `ensemble`, head to head |
+| `experiments/colab_noise_sweep_eval.ipynb` | Matched-noise control and 30/25/20 dB sweep |
+| `experiments/xtts_cond_attack.py`, `colab_xtts_cond_eval.ipynb` | Attack on XTTS-v2's speaker encoder and GPT conditioning latents (research only) |
+| `experiments/open_cond_attack.py`, `colab_cross_cloner_eval.ipynb` | Attack on OpenVoice v2 and CAM++; every attack cloned with every cloner |
+| `experiments/f5_attack.py`, `colab_f5_attack_eval.ipynb` | White-box decoy attack on F5-TTS's flow-matching loss (research only) |
+| `experiments/colab_f5_sweep_eval.ipynb` | F5 attack at 30/25/20/15 dB |
+| `experiments/colab_multistage_eval.ipynb` | Four stages in one run: F5 sweep, purification, quieter XTTS attack, longer F5 optimisation |
+| `experiments/colab_safespeech_eval.ipynb` | Runs SafeSpeech unmodified as a baseline (not yet run) |
+
+### Licences
+
+- XTTS-v2 weights are non-commercial (CPML) and F5-TTS weights are CC-BY-NC-4.0. The XTTS and F5 attacks are research tools for measuring protection. They are not part of `attacks/` or the Silsila serving path.
+- OpenVoice v2 (MIT) and CosyVoice 2's CAM++ (Apache-2.0) are commercially usable, so the OpenVoice + CAM++ attack is the one that could ship.
+- SafeSpeech's surrogate (BERT-VITS2) is AGPL-3.0, so no SafeSpeech code enters this repo. The notebook clones it separately.
+
+---
+
+## Original benchmark (white-box, `main`)
 
 Benchmarked on **LibriSpeech test-clean**, 5 speakers × 4 utterances each (RTX 5090, CUDA 12.8).
 
 ![Speaker Similarity Disruption](results/speaker_similarity.png)
 
-The speaker cosine similarity is computed via ECAPA-TDNN. **Below 0.25 = voice cloning fails.** Negative values mean the protected audio's embedding points in the *opposite direction* from the original speaker — the voice cloning model would reconstruct the wrong identity entirely.
+Speaker cosine similarity is computed with ECAPA-TDNN, **the same model the embedding attacks optimise against**. Negative values mean the protected audio's ECAPA embedding points away from the original speaker. The branch's findings above show this does not carry over to real cloners or other speaker models.
 
 ### Quantitative Benchmark
 
-| Attack | SNR (dB) ↑ | PESQ ↑ | STOI ↑ | Speaker Sim ↓ | Cloning Fails? |
+| Attack | SNR (dB) ↑ | PESQ ↑ | STOI ↑ | ECAPA Speaker Sim ↓ | ECAPA fooled? (white-box) |
 |---|---|---|---|---|---|
-| **`combine` (ours)** | **22.21** | 1.702 | **0.959** | **−0.973** | ✅ **Yes** |
-| `psychoacoustic_pgd` | 17.82 | 1.392 | 0.935 | −0.951 | ✅ Yes |
-| `pgd_embedding` | 23.71 | 1.848 | 0.970 | −0.927 | ✅ Yes |
-| `universal_pgd` | 20.92 | 1.711 | 0.969 | 0.587 | ⚠️ Partial |
-| `mel_disruption` | 22.04 | 1.520 | 0.948 | 0.753 | ⚠️ Partial |
-| `spectral_filter` | — | 1.342 | 0.717 | 0.791 | ❌ No |
-| `asr_disruption` | — | 3.441 | 0.147† | 0.953 | ✅ ASR broken |
+| **`combine` (ours)** | **22.21** | 1.702 | **0.959** | **−0.973** | Yes |
+| `psychoacoustic_pgd` | 17.82 | 1.392 | 0.935 | −0.951 | Yes |
+| `pgd_embedding` | 23.71 | 1.848 | 0.970 | −0.927 | Yes |
+| `universal_pgd` | 20.92 | 1.711 | 0.969 | 0.587 | Partial |
+| `mel_disruption` | 22.04 | 1.520 | 0.948 | 0.753 | Partial |
+| `spectral_filter` | — | 1.342 | 0.717 | 0.791 | No |
+| `asr_disruption` | — | 3.441 | 0.147† | 0.953 | ASR broken |
 
 > †`asr_disruption` STOI of 0.147 is measured from Whisper's perspective — the speech is fully intelligible to humans (PESQ = 3.441) but transcription completely fails.
 > `spectral_filter` and `asr_disruption` modify signal structure rather than adding small noise; SNR is not the relevant metric for them.
@@ -90,11 +170,13 @@ AI voice-cloning systems (YourTTS, XTTS, StyleTTS2, F5-TTS, Tortoise, ElevenLabs
 
 Traditional approaches (watermarking, DRM) don't prevent the model from *learning the voice* — they only help prove theft after the fact.
 
-**Adversarial perturbation poisons the learning and inference process.** A protected file:
-- Sounds normal to human listeners (STOI > 0.93, SNR > 20 dB on top attacks)
-- Causes voice-cloning models to fail, producing noise or the wrong identity
-- Disrupts the ECAPA-TDNN/d-vector/x-vector embeddings used by all major systems
+**Adversarial perturbation aims to disrupt the learning and inference process.** The goal is a protected file that:
+- Sounds normal to human listeners
+- Makes voice-cloning models fail, producing noise or the wrong identity
+- Disrupts the speaker embeddings and conditioning that cloners rely on
 - Can break the ASR transcription pipelines that power E2E cloning APIs
+
+As the [research findings](#research-findings-ensemble-attack-branch) show, current attacks meet these goals only against the specific model they target, and with audible noise.
 
 ---
 
@@ -149,10 +231,20 @@ Runs one PGD optimization over speaker embeddings, multi-scale mel features, KL-
 
 - Speaker Sim: **-0.973** | SNR = 22.2 dB | STOI = 0.959
 - Uses the open-source fixed weights in `config/default.yaml`.
+- On real XTTS-v2 clones scored by Resemblyzer, clone ID only drops from 0.95 to 0.78 (PESQ 1.86).
+
+### 8. `ensemble` - Multi-Encoder Attack *(added on `ensemble-attack`)*
+
+Attacks ECAPA, x-vector and WavLM at once. It starts from zero noise, uses a normalised-gradient optimiser with momentum, and either finds the smallest noise that reaches a target (adaptive mode) or holds an exact SNR (fixed-SNR mode).
+
+- Adaptive: PESQ 3.86, segSNR 32.3 dB, close to inaudible, but XTTS clone ID only 0.95 → 0.91.
+- 25 dB: same protection as `combine` with less damage (PESQ 2.11 vs 1.86).
 
 ---
 
 ## Robustness Against Adaptive Attackers
+
+> These ratings are expected robustness based on the literature, not measurements. Purification against real cloners is being tested in stage B of `experiments/colab_multistage_eval.ipynb`.
 
 | Attack | vs. Gaussian Denoising | vs. Diffusion Purification | vs. Speech Enhancement |
 |---|---|---|---|
@@ -244,7 +336,8 @@ the honest note that protection weakens with length (−0.803 at 90 s to −0.62
 
 Protection survives all 12 real-world transforms tested — MP3 at every bitrate,
 AAC, Opus, resampling, loudness normalisation, double re-encoding, and two
-deliberate removal attempts. See [silsila/ROBUSTNESS.md](silsila/ROBUSTNESS.md)
+deliberate removal attempts. This was measured on ECAPA, the attacked model
+itself, so it is a white-box result. See [silsila/ROBUSTNESS.md](silsila/ROBUSTNESS.md)
 for the table, the control, and an honest list of what was not tested.
 
 ### Tests
@@ -330,7 +423,8 @@ good-noise/
 │   ├── universal_pgd.py
 │   ├── asr_disruption.py
 │   ├── spectral_filter.py
-│   └── combine.py               <- joint multi-surface attack
+│   ├── combine.py               <- joint multi-surface attack
+│   └── ensemble.py              <- ECAPA + x-vector + WavLM attack
 ├── models/
 │   └── speaker_encoder.py
 ├── metrics/
@@ -343,7 +437,11 @@ good-noise/
 └── experiments/
     ├── ledger.jsonl
     ├── benchmark_summary.json
-    └── EXPERIMENTS.md
+    ├── EXPERIMENTS.md
+    ├── xtts_cond_attack.py      <- research-only attack on XTTS-v2 conditioning
+    ├── open_cond_attack.py      <- OpenVoice v2 + CAM++ attack
+    ├── f5_attack.py             <- research-only decoy attack on F5-TTS
+    └── colab_*_eval.ipynb       <- Colab evaluation notebooks
 ```
 
 ---
