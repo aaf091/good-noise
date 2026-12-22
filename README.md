@@ -190,9 +190,42 @@ At 35 dB the verifier accepts protected clones about as often as it accepts othe
 - MP3 defeats the 40 dB attack. 35 dB passes only narrowly (0.38; the bar is 25 of 64 clones or fewer).
 - Band-limiting harms OpenVoice cloning by itself (0.83 → 0.52), so passing there is weak evidence.
 
+### Training through clean-ups (EOT)
+
+**A. The first version failed.** Resemblyzer clone ID with OpenVoice v2 (`colab_eot_eval.ipynb`):
+
+| Clean-up | Clean audio | Trained, 40 dB | Ordinary, 40 dB | Trained, 35 dB | Ordinary, 35 dB |
+|---|---|---|---|---|---|
+| None | 0.83 | 0.72 | **0.25** | 0.73 | **0.08** |
+| MP3 64k (seen) | 0.78 | 0.75 | 0.48 | 0.70 | **0.38** |
+| 8 kHz band-limit (seen) | 0.52 | 0.56 | **0.28** | 0.47 | **0.20** |
+| AAC 64k (unseen) | 0.83 | 0.77 | 0.41 | 0.73 | **0.17** |
+| Opus 32k (unseen) | 0.73 | 0.73 | 0.61 | 0.72 | 0.44 |
+
+The trained attack was weaker everywhere, even on untouched audio, which pointed to a fault in the training. The run also shows that the ordinary 35 dB attack survives AAC but not Opus (at half the bitrate).
+
+**B. Why, and what fixes it** (`colab_eot_probe.ipynb`, 4 clips, 35 dB). MP3 empties the top bands and CAM++ works on log energies, so its gradient through MP3 is 122 times the untouched-audio one (77–181 across clips) and unrelated in direction (cosine 0.00). It swamped every step. OpenVoice similarity to the clean voice after each clean-up (lower = stronger):
+
+| Attack, 35 dB | None | MP3 | Band-limit | AAC | Opus | Mean after clean-up |
+|---|---|---|---|---|---|---|
+| Ordinary (200 steps) | 0.07 | 0.56 | 0.84 | 0.24 | 0.74 | 0.59 |
+| Ordinary (100 steps) | 0.12 | 0.52 | 0.82 | 0.25 | 0.70 | 0.57 |
+| Ordinary, OpenVoice only | **−0.13** | 0.37 | 0.75 | **−0.03** | 0.55 | 0.41 |
+| Trained, as first run | 0.63 | 0.68 | 0.80 | 0.71 | 0.80 | 0.75 |
+| Trained, equal gradients | 0.18 | 0.33 | 0.44 | 0.27 | 0.53 | 0.39 |
+| Trained, noise floor | 0.47 | 0.58 | 0.74 | 0.56 | 0.69 | 0.64 |
+| Trained, CAM++ on untouched audio only | 0.24 | 0.28 | 0.40 | 0.32 | 0.50 | 0.38 |
+| Trained, estimated MP3 transfer function | 0.25 | 0.39 | 0.52 | 0.33 | 0.55 | 0.45 |
+| **Trained, OpenVoice only** | 0.11 | **0.22** | **0.37** | 0.19 | **0.43** | **0.30** |
+
+- Rule set before the run: beat every ordinary attack after MP3 on all 4 clips, and on average after clean-up. Only the OpenVoice-only version passes.
+- Part of the gain comes from dropping CAM++ (0.57 → 0.41), the rest from the training (0.41 → 0.30). Training costs strength on untouched audio and AAC.
+- OpenVoice-only noise barely moves CAM++ (similarity about 0.95), so any effect on CAM++-based cloners such as CosyVoice is given up. The transfer-function version is the best compromise: it moves CAM++ after every clean-up (−0.48 to −0.07).
+- These are embedding similarities on 4 clips, not clones. A full run has to confirm them.
+
 ### Not yet known
 
-- Whether training the attack through MP3 and band-limiting makes it survive them at 40 dB, and whether that carries over to AAC and Opus.
+- Whether the repaired clean-up training (OpenVoice only) protects real clones after MP3, AAC and Opus, at 35 and 40 dB.
 - Whether attacks survive stronger purification (DeepFilterNet, diffusion).
 - A blind listening test, and more than one seed.
 
@@ -213,8 +246,8 @@ At 35 dB the verifier accepts protected clones about as often as it accepts othe
 | `experiments/colab_quiet_mask_eval.ipynb` | OpenVoice attack at 40–25 dB, speech-masked vs unmasked attacks, clean-up of both |
 | `experiments/colab_roomtone_eval.ipynb` | OpenVoice attack at 45 dB, a verifier accept-rate check, speech mask with a room-tone floor, MP3 and band-limit on the quietest attacks |
 | `experiments/cleanups.py` | MP3, AAC, Opus and band-limit clean-ups, shared by the attack (to train through) and the notebooks (to test) |
-| `experiments/colab_eot_eval.ipynb` | OpenVoice attack trained through MP3 and band-limiting, tested on those and on unseen AAC and Opus (run; the trained attack was weaker everywhere, likely a training fault, under test below) |
-| `experiments/eot_probe.py`, `colab_eot_probe.ipynb` | Measures why training through clean-ups failed, and compares five fixes on 4 clips (not yet run) |
+| `experiments/colab_eot_eval.ipynb` | OpenVoice attack trained through MP3 and band-limiting, tested on those and on unseen AAC and Opus (the trained attack failed because of a training fault) |
+| `experiments/eot_probe.py`, `colab_eot_probe.ipynb` | Measures why training through clean-ups failed, and compares five fixes on 4 clips |
 | `experiments/colab_safespeech_eval.ipynb` | Runs SafeSpeech unmodified as a baseline (not yet run) |
 
 ### Licences
