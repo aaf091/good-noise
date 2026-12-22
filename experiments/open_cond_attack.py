@@ -28,6 +28,10 @@ onnxruntime and onnx2torch):
         --openvoice-repo DIR --openvoice-ckpt DIR --campplus FILE
 where jobs.json is a list of {"id", "in", "out", "snr_db"}; inputs are 16 kHz
 mono wavs and outputs are written as 16 kHz float wavs.
+
+Optional job keys: "iterations"; "mask": "speech" and "mask_floor" (see
+speech_mask.py); "eot": a list of clean-ups to optimise through, such as
+["none", "mp3", "band8k"] (see cleanups.py; codecs need --ffmpeg).
 """
 from __future__ import annotations
 
@@ -46,6 +50,7 @@ import torchaudio
 import torchaudio.compliance.kaldi as kaldi
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from cleanups import view  # noqa: E402
 from speech_mask import speech_mask  # noqa: E402
 
 SR = 16000
@@ -153,11 +158,15 @@ class OpenCondAttack:
                                      for name, enc in self.encoders.items()]))
         return torch.stack(rows)
 
-    def apply(self, x_np, mask=None):
+    def apply(self, x_np, mask=None, views=None):
         """x_np: 16 kHz mono float array → (protected array, report).
 
         mask: optional per-sample weights in [0, 1] (see speech_mask.py). The noise is then
         mask * z, with the same overall SNR budget, so it stays where the mask allows.
+        views: optional {name: function on (1, n) tensors}, clean-ups the noise must survive.
+        Every step averages the loss over all of them (using one per step in turn converged to a
+        clearly worse average in tests). Each is compared with the clean clip after the same
+        clean-up, which is what a cloner would get.
         """
         x_np = np.asarray(x_np, dtype=np.float32)
         if (x_np == 0).mean() > 0.01:
@@ -167,8 +176,17 @@ class OpenCondAttack:
             x_np = (x_np + rng.normal(0, 1e-4, x_np.shape)).astype(np.float32)
         x = torch.from_numpy(x_np).unsqueeze(0).to(self.device)
         with torch.no_grad():
-            clean = [{name: enc(x[:, s:e]) for name, enc in self.encoders.items()}
-                     for s, e in self.windows(x.shape[1])]
+            views = views or {"none": lambda t: t}
+            clean = {}
+            for v, fn in views.items():
+                xv = fn(x)
+                clean[v] = [{name: enc(xv[:, s:e]) for name, enc in self.encoders.items()}
+                            for s, e in self.windows(x.shape[1])]
+
+        def view_losses(y):
+            return {v: float(self.sims(fn(y), clean[v]).mean()) for v, fn in views.items()}
+
+        order = list(views)
         budget = float(x.pow(2).mean().sqrt()) * 10 ** (-self.snr_db / 20)
         n = x.numel()
         m = (torch.ones_like(x) if mask is None else
@@ -179,10 +197,13 @@ class OpenCondAttack:
         best_delta, best_loss = None, float("inf")
         for _ in range(self.iterations):
             delta.requires_grad_(True)
-            loss = self.sims((x + m * delta).clamp(-1.0, 1.0), clean).mean()
-            if float(loss.detach()) < best_loss and float((m * delta.detach()).pow(2).mean().sqrt()) > 0:
-                best_loss, best_delta = float(loss.detach()), delta.detach().clone()
-            grad, = torch.autograd.grad(loss, delta)
+            grad, current = torch.zeros_like(x), 0.0
+            for v, fn in views.items():         # one backward pass per view, to keep memory flat
+                loss = self.sims(fn((x + m * delta).clamp(-1.0, 1.0)), clean[v]).mean() / len(views)
+                grad = grad + torch.autograd.grad(loss, delta)[0]
+                current += float(loss.detach())
+            if current < best_loss and float((m * delta.detach()).pow(2).mean().sqrt()) > 0:
+                best_loss, best_delta = current, delta.detach().clone()
             with torch.no_grad():
                 g = grad * (n ** 0.5) / grad.norm().clamp_min(1e-12)
                 velocity = self.momentum * velocity + g
@@ -194,18 +215,20 @@ class OpenCondAttack:
                 if mask is None:
                     delta = (x + delta).clamp(-1.0, 1.0) - x
         with torch.no_grad():
-            last = float(self.sims((x + m * delta).clamp(-1.0, 1.0), clean).mean())
+            last = float(np.mean(list(view_losses((x + m * delta).clamp(-1.0, 1.0)).values())))
             final = delta if (best_delta is None or last <= best_loss) else best_delta
             prot = (x + m * final).clamp(-1.0, 1.0)
-            sims = self.sims(prot, clean)
+            sims = self.sims(views[order[0]](prot), clean[order[0]])
             noise = prot - x
             report = {
                 "mode": f"open fixed {self.snr_db:g} dB",
                 "snr_db": float(10 * torch.log10(x.pow(2).mean() / noise.pow(2).mean().clamp_min(1e-12))),
-                "windows": len(clean), "loss": float(sims.mean()),
+                "windows": len(clean[order[0]]), "loss": float(sims.mean()),
             }
             for k, name in enumerate(self.encoders):
                 report[f"replica_{name}_sim"] = float(sims[0, k])
+            if len(order) > 1:
+                report["view_losses"] = view_losses(prot)
         return prot.squeeze(0).cpu().numpy(), report
 
 
@@ -236,6 +259,7 @@ def main(argv=None):
     ap.add_argument("--openvoice-repo", required=True)
     ap.add_argument("--openvoice-ckpt", required=True)
     ap.add_argument("--campplus", required=True)
+    ap.add_argument("--ffmpeg", help="ffmpeg binary, needed for codecs in a job's \"eot\" list")
     args = ap.parse_args(argv)
 
     jobs = json.load(open(args.jobs))
@@ -254,11 +278,15 @@ def main(argv=None):
         assert j.get("mask") in (None, "speech"), f"unknown mask {j.get('mask')!r}"
         floor = float(j.get("mask_floor", 0.0)) if masked else 0.0
         tag = ("+speech" + (f"{floor:g}" if floor else "")) if masked else ""
-        if snr not in attacks:
-            attacks[snr] = OpenCondAttack(encoders, dev, snr_db=snr, iterations=int(j.get("iterations", 200)))
+        eot = j.get("eot")
+        tag += "+eot" if eot else ""
+        key = (snr, int(j.get("iterations", 200)))
+        if key not in attacks:
+            attacks[key] = OpenCondAttack(encoders, dev, snr_db=snr, iterations=key[1])
         x, sr = sf.read(j["in"], dtype="float32")
         assert sr == SR and x.ndim == 1, f"{j['in']}: expected 16 kHz mono"
-        prot, report = attacks[snr].apply(x, speech_mask(x, floor=floor) if masked else None)
+        prot, report = attacks[key].apply(x, speech_mask(x, floor=floor) if masked else None,
+                                          {v: view(v, args.ffmpeg) for v in eot} if eot else None)
         sf.write(j["out"] + ".part", prot, SR, format="WAV", subtype="FLOAT")
         os.replace(j["out"] + ".part", j["out"])
         for name, enc in encoders.items():     # read back through the official code paths
@@ -267,11 +295,13 @@ def main(argv=None):
         report["seconds"] = round(time.time() - t0, 1)
         report["mask"] = "speech" if masked else None
         report["mask_floor"] = floor
+        report["eot"] = eot
         log[j["id"] + f"@{snr:g}" + tag] = report
         json.dump(log, open(args.log, "w"), indent=1)
         print(f"[{k}/{len(todo)}] {j['id']} @ {snr:g} dB{(' speech-masked' + (f' (floor {floor:g})' if floor else '')) if masked else ''}  SNR {report['snr_db']:.1f}  "
               f"OpenVoice sim {report['openvoice_sim']:+.3f}  CAM++ sim {report['campplus_sim']:+.3f}  "
-              f"({report['seconds']:.0f}s)", flush=True)
+              + (("loss " + " ".join(f"{v} {l:+.2f}" for v, l in report["view_losses"].items()) + "  ")
+                 if "view_losses" in report else "") + f"({report['seconds']:.0f}s)", flush=True)
 
 
 if __name__ == "__main__":

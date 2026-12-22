@@ -172,6 +172,8 @@ The speech mask scales the noise with the speech level and drops it to zero in p
 | `experiments/speech_mask.py` | Speech mask: scales attack noise with the speech level and removes it from pauses, or keeps a floor of it there (optional for the XTTS and OpenVoice attacks) |
 | `experiments/colab_quiet_mask_eval.ipynb` | OpenVoice attack at 40–25 dB, speech-masked vs unmasked attacks, clean-up of both |
 | `experiments/colab_roomtone_eval.ipynb` | OpenVoice attack at 45 dB, a verifier accept-rate check, speech mask with a room-tone floor, MP3 and band-limit on the quietest attacks (not yet run) |
+| `experiments/cleanups.py` | MP3, AAC, Opus and band-limit clean-ups, shared by the attack (to train through) and the notebooks (to test) |
+| `experiments/colab_eot_eval.ipynb` | OpenVoice attack trained through MP3 and band-limiting, tested on those and on unseen AAC and Opus (not yet run) |
 | `experiments/colab_safespeech_eval.ipynb` | Runs SafeSpeech unmodified as a baseline (not yet run) |
 
 ### Licences
