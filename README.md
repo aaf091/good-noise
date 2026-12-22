@@ -169,8 +169,9 @@ The speech mask scales the noise with the speech level and drops it to zero in p
 | `experiments/f5_attack.py`, `colab_f5_attack_eval.ipynb` | White-box decoy attack on F5-TTS's flow-matching loss (research only) |
 | `experiments/colab_f5_sweep_eval.ipynb` | F5 attack at 30/25/20/15 dB |
 | `experiments/colab_multistage_eval.ipynb` | Four stages in one run: F5 sweep, clean-up (MP3, denoise, band-limit), quieter XTTS attack, longer F5 optimisation |
-| `experiments/speech_mask.py` | Speech mask: scales attack noise with the speech level and removes it from pauses (optional for the XTTS and OpenVoice attacks) |
+| `experiments/speech_mask.py` | Speech mask: scales attack noise with the speech level and removes it from pauses, or keeps a floor of it there (optional for the XTTS and OpenVoice attacks) |
 | `experiments/colab_quiet_mask_eval.ipynb` | OpenVoice attack at 40–25 dB, speech-masked vs unmasked attacks, clean-up of both |
+| `experiments/colab_roomtone_eval.ipynb` | OpenVoice attack at 45 dB, a verifier accept-rate check, speech mask with a room-tone floor, MP3 and band-limit on the quietest attacks (not yet run) |
 | `experiments/colab_safespeech_eval.ipynb` | Runs SafeSpeech unmodified as a baseline (not yet run) |
 
 ### Licences

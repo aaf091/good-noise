@@ -252,11 +252,13 @@ def main(argv=None):
         snr = float(j["snr_db"])
         masked = j.get("mask") == "speech"
         assert j.get("mask") in (None, "speech"), f"unknown mask {j.get('mask')!r}"
+        floor = float(j.get("mask_floor", 0.0)) if masked else 0.0
+        tag = ("+speech" + (f"{floor:g}" if floor else "")) if masked else ""
         if snr not in attacks:
             attacks[snr] = OpenCondAttack(encoders, dev, snr_db=snr, iterations=int(j.get("iterations", 200)))
         x, sr = sf.read(j["in"], dtype="float32")
         assert sr == SR and x.ndim == 1, f"{j['in']}: expected 16 kHz mono"
-        prot, report = attacks[snr].apply(x, speech_mask(x) if masked else None)
+        prot, report = attacks[snr].apply(x, speech_mask(x, floor=floor) if masked else None)
         sf.write(j["out"] + ".part", prot, SR, format="WAV", subtype="FLOAT")
         os.replace(j["out"] + ".part", j["out"])
         for name, enc in encoders.items():     # read back through the official code paths
@@ -264,9 +266,10 @@ def main(argv=None):
                 enc.official(j["out"]).cpu(), enc.official(j["in"]).cpu(), dim=-1))
         report["seconds"] = round(time.time() - t0, 1)
         report["mask"] = "speech" if masked else None
-        log[j["id"] + f"@{snr:g}" + ("+speech" if masked else "")] = report
+        report["mask_floor"] = floor
+        log[j["id"] + f"@{snr:g}" + tag] = report
         json.dump(log, open(args.log, "w"), indent=1)
-        print(f"[{k}/{len(todo)}] {j['id']} @ {snr:g} dB{' speech-masked' if masked else ''}  SNR {report['snr_db']:.1f}  "
+        print(f"[{k}/{len(todo)}] {j['id']} @ {snr:g} dB{(' speech-masked' + (f' (floor {floor:g})' if floor else '')) if masked else ''}  SNR {report['snr_db']:.1f}  "
               f"OpenVoice sim {report['openvoice_sim']:+.3f}  CAM++ sim {report['campplus_sim']:+.3f}  "
               f"({report['seconds']:.0f}s)", flush=True)
 

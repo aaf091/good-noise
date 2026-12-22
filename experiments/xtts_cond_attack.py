@@ -204,6 +204,8 @@ def main(jobs_path, log_path):
         snr = float(j["snr_db"])
         masked = j.get("mask") == "speech"
         assert j.get("mask") in (None, "speech"), f"unknown mask {j.get('mask')!r}"
+        floor = float(j.get("mask_floor", 0.0)) if masked else 0.0
+        tag = ("+speech" + (f"{floor:g}" if floor else "")) if masked else ""
         if snr not in attacks:
             attacks[snr] = XttsCondAttack(model, snr_db=snr, iterations=int(j.get("iterations", 200)))
         atk = attacks[snr]
@@ -218,7 +220,7 @@ def main(jobs_path, log_path):
                   flush=True)
             assert float(s) > 0.99 and float(g) > 0.99, "differentiable replica doesn't match XTTS"
             checked = True
-        prot, report = atk.apply(x, speech_mask(x) if masked else None)
+        prot, report = atk.apply(x, speech_mask(x, floor=floor) if masked else None)
         sf.write(j["out"] + ".part", prot, SR, format="WAV", subtype="FLOAT")
         os.replace(j["out"] + ".part", j["out"])
         cs, cg = atk.cond.official(j["in"])
@@ -226,9 +228,10 @@ def main(jobs_path, log_path):
         s, g = similarity(ps, pg, cs, cg)
         report |= {"xtts_spk_sim": float(s), "xtts_gpt_sim": float(g), "seconds": round(time.time() - t0, 1)}
         report["mask"] = "speech" if masked else None
-        log[j["id"] + f"@{snr:g}" + ("+speech" if masked else "")] = report
+        report["mask_floor"] = floor
+        log[j["id"] + f"@{snr:g}" + tag] = report
         json.dump(log, open(log_path, "w"), indent=1)
-        print(f"[{k}/{len(todo)}] {j['id']} @ {snr:g} dB{' speech-masked' if masked else ''}  SNR {report['snr_db']:.1f}  "
+        print(f"[{k}/{len(todo)}] {j['id']} @ {snr:g} dB{(' speech-masked' + (f' (floor {floor:g})' if floor else '')) if masked else ''}  SNR {report['snr_db']:.1f}  "
               f"XTTS speaker sim {report['xtts_spk_sim']:+.3f}  GPT sim {report['xtts_gpt_sim']:+.3f}  "
               f"({report['seconds']:.0f}s)", flush=True)
 
