@@ -10,7 +10,8 @@
 > - Attacking a cloner's **own** voice conditioning works on that cloner: XTTS-v2 clone identification drops from 95% to 17%, and OpenVoice v2 from 83% to 2%.
 > - That protection **does not transfer** to other cloners. F5-TTS, an in-context cloner with no speaker encoder, resisted every attack. Even a white-box attack on F5 itself fails at 15 dB, and more optimisation steps don't help.
 > - The XTTS attack still passes at 35 dB (PESQ 3.24, noise below the room tone in pauses), but MP3, denoising or band-limiting removes it.
-> - The OpenVoice + CAM++ attack, the only one with commercially usable models, survives MP3 and band-limiting.
+> - The OpenVoice + CAM++ attack, the only one with commercially usable models, passes even at 40 dB (PESQ 3.82, noise in pauses at −57 dBFS). At 30–35 dB it survives MP3 and band-limiting.
+> - Keeping the noise only under the speech makes pauses silent but weakens protection, and MP3 removes it.
 >
 > Details are in [Research findings](#research-findings-ensemble-attack-branch) below.
 
@@ -52,9 +53,10 @@ What this shows:
 3. **Conditioning attacks work on their own cloner.** Attacking what XTTS-v2 or OpenVoice v2 actually condition on passes the bar at 30 dB, close to saturation.
 4. **Protection does not transfer between cloners.** Each conditioning attack defeats the cloner it was built against and almost nothing else. Encoder-based cloners don't share a weakness.
 5. **In-context cloners resist.** F5-TTS copies the reference spectrogram in context. A white-box attack on F5's flow-matching loss lowers clone ID only from 0.98 to 0.92 at 30 dB and 0.47 at 15 dB (stage A below), and 600 steps do no better than 200 (stage D). SafeSpeech reports F5 protection at about 7.7 dB SNR.
-6. **Quality depends on the target.** Against XTTS, 35 dB is enough (PESQ 3.24, noise below the room tone in pauses). At 30 dB the noise is a faint hiss; at 20–25 dB it is clearly audible.
-7. **Robustness depends on the attack.** The XTTS attack does not survive MP3, denoising or band-limiting. The OpenVoice + CAM++ attack survives MP3 and band-limiting (stage B).
+6. **Quality depends on the target.** OpenVoice is stopped at 40 dB (PESQ 3.82) and XTTS at 35 dB (PESQ 3.24), both with noise below the room tone in pauses. At 30 dB the noise is a faint hiss; at 20–25 dB it is clearly audible.
+7. **Robustness depends on the attack.** The XTTS attack does not survive MP3, denoising or band-limiting. The OpenVoice + CAM++ attack survives MP3 and band-limiting at 30 and 35 dB (stage B, and the quiet/masked run).
 8. **Judges disagree.** ResNet and UniSpeech-SAT often drop far more than Resemblyzer. UniSpeech-SAT is thrown by noise alone (matched noise at 15 dB drops it from 0.92 to 0.66, while Resemblyzer stays at 0.95), so Resemblyzer is the more conservative judge.
+9. **The attacks lean on the quiet parts.** Confining the noise to speech (a speech mask) makes pauses silent and raises PESQ, but at the same SNR it protects much less, and MP3 strips it. Noise in pauses and quiet frames is doing much of the work.
 
 ### Multistage run: noise level, clean-up and optimisation (stages A–D)
 
@@ -95,11 +97,63 @@ At 35 dB the noise in pauses sits below the recording's own room tone (−50 dBF
 
 **D. Do more optimisation steps help against F5?** No. 600 steps at 30 dB gave the same result as 200: clone ID 0.92 both times, and F5 loss drop 6.2% against 6.3%. The optimiser has converged. The limit is the noise budget and the objective, not the number of steps.
 
+### Quiet and speech-masked run
+
+From `experiments/colab_quiet_mask_eval.ipynb`. Resemblyzer clone ID; pass bar < 0.40.
+
+**A. How quiet can the OpenVoice + CAM++ attack go?** At least 40 dB.
+
+| OpenVoice attack | Clone ID (matched noise) | ResNet ID (noise) | PESQ (noise) | Noise in pauses |
+|---|---|---|---|---|
+| **40 dB** | **0.25 (0.81), passes** | 0.12 (0.56) | **3.82** (3.98) | **−57.4 dBFS** |
+| 35 dB | 0.08 (0.84) | 0.03 (0.56) | 3.34 (3.50) | −52.6 dBFS |
+| 30 dB | 0.02 (0.83) | 0.03 (0.56) | 2.75 (2.88) | −48.1 dBFS |
+| 25 dB | 0.00 (0.81) | 0.00 (0.52) | 2.14 (2.26) | −43.6 dBFS |
+
+This is the quietest passing result so far: it costs only 0.16 PESQ more than matched noise, and the noise in pauses sits about 7 dB below the room tone. Matched noise does nothing even at 25 dB. Two caveats: UniSpeech-SAT identifies only 19% of clean OpenVoice clones, so it can't judge here, and at 40 dB Resemblyzer similarity falls only from 0.78 to 0.63, so a fixed-threshold verifier might still accept some clones.
+
+**B. Does putting the noise only under the speech help?** It silences the pauses but weakens protection.
+
+The speech mask scales the noise with the speech level and drops it to zero in pauses, at the same overall SNR.
+
+| Attack | Clone ID (matched noise) | PESQ | Noise in pauses | segSNR |
+|---|---|---|---|---|
+| OpenVoice, masked, 35 dB | 0.56 (0.84), fails | 3.96 | −85 dBFS | 34.3 dB |
+| OpenVoice, masked, 30 dB | 0.39 (0.83), passes narrowly | 3.39 | −80 dBFS | 30.3 dB |
+| OpenVoice, unmasked, 35 dB | 0.08 (0.84) | 3.34 | −53 dBFS | 30.0 dB |
+| XTTS, masked, 35 dB | 0.53 (0.97), fails | 3.92 | −89 dBFS | 34.2 dB |
+| XTTS, masked, 30 dB | 0.30 (0.95), passes | 3.32 | −84 dBFS | 30.8 dB |
+| XTTS, unmasked, 35 dB | 0.25 (0.94) | 3.24 | −52 dBFS | 30.4 dB |
+
+- Masked attacks still beat masked matched noise on all three judges.
+- At the same SNR, masked noise protects less on every judge (OpenVoice: ID 0.56 vs 0.08 at 35 dB).
+- At equal PESQ (about 3.3), unmasked is still better for OpenVoice (0.08 vs 0.39) and about the same for XTTS (0.25 vs 0.30). The masked versions have silent pauses, which PESQ undervalues, so a listening test is needed to settle the trade-off.
+
+**C. Does it survive clean-up?** Unmasked OpenVoice noise does; masked noise does not.
+
+| Attack → cloner | None | MP3 64k | Denoise | 8 kHz band-limit |
+|---|---|---|---|---|
+| Clean reference → OpenVoice | 0.83 | 0.78 | 0.30 | 0.52 |
+| OpenVoice, unmasked, 35 dB | 0.08 | **0.38** | 0.28 | **0.20** |
+| OpenVoice, unmasked, 30 dB | 0.02 | **0.17** | 0.31 | **0.06** |
+| OpenVoice, masked, 35 dB | 0.56 | 0.70 | 0.28 | 0.52 |
+| OpenVoice, masked, 30 dB | 0.39 | 0.59 | 0.30 | 0.38 |
+| Clean reference → XTTS | 0.95 | 0.98 | 0.67 | 0.72 |
+| XTTS, unmasked, 30 dB | 0.17 | 0.58 | 0.64 | 0.50 |
+| XTTS, masked, 30 dB | 0.30 | 0.86 | 0.66 | 0.42 |
+
+- Unmasked OpenVoice noise survives MP3 (narrowly at 35 dB) and band-limiting. Denoising breaks OpenVoice cloning by itself, so it isn't a useful clean-up for an attacker using OpenVoice.
+- MP3 removes masked noise almost entirely. That is expected: MP3 discards sound that the speech masks, which is where the speech mask puts the noise.
+- XTTS protection fails every clean-up, masked or not.
+- Clean-up at 40 dB is untested.
+
 ### Not yet known
 
-- Whether the OpenVoice + CAM++ attack still passes at 35–40 dB.
+- Whether the 40 dB OpenVoice attack survives MP3 and band-limiting, and where between 40 and 45 dB it stops passing.
+- Whether a middle ground (noise in pauses kept just below room tone, rather than removed) keeps protection with less audible pauses.
+- A threshold-based verification check (EER), not only nearest-of-16 identification.
 - Whether attacks survive stronger purification (DeepFilterNet, diffusion).
-- Whether noise that sits only under speech, or is trained against clean-ups (EOT), keeps protection after denoising.
+- Whether noise trained against clean-ups (EOT) keeps protection after denoising.
 - A blind listening test, and more than one seed.
 
 ### Experiment files
@@ -115,6 +169,8 @@ At 35 dB the noise in pauses sits below the recording's own room tone (−50 dBF
 | `experiments/f5_attack.py`, `colab_f5_attack_eval.ipynb` | White-box decoy attack on F5-TTS's flow-matching loss (research only) |
 | `experiments/colab_f5_sweep_eval.ipynb` | F5 attack at 30/25/20/15 dB |
 | `experiments/colab_multistage_eval.ipynb` | Four stages in one run: F5 sweep, clean-up (MP3, denoise, band-limit), quieter XTTS attack, longer F5 optimisation |
+| `experiments/speech_mask.py` | Speech mask: scales attack noise with the speech level and removes it from pauses (optional for the XTTS and OpenVoice attacks) |
+| `experiments/colab_quiet_mask_eval.ipynb` | OpenVoice attack at 40–25 dB, speech-masked vs unmasked attacks, clean-up of both |
 | `experiments/colab_safespeech_eval.ipynb` | Runs SafeSpeech unmodified as a baseline (not yet run) |
 
 ### Licences
