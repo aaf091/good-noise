@@ -31,7 +31,10 @@ mono wavs and outputs are written as 16 kHz float wavs.
 
 Optional job keys: "iterations"; "mask": "speech" and "mask_floor" (see
 speech_mask.py); "eot": a list of clean-ups to optimise through, such as
-["none", "mp3", "band8k"] (see cleanups.py; codecs need --ffmpeg).
+["none", "mp3", "band8k"] (see cleanups.py; codecs need --ffmpeg);
+"encoders": ["openvoice"] to attack OpenVoice alone, on the whole clip only (what
+`extract_se` reads). Use that with "eot": CAM++'s gradient through MP3 is about
+100 times the others and swamps the training (see eot_probe.py).
 """
 from __future__ import annotations
 
@@ -140,15 +143,16 @@ class CamPlusSE:
 class OpenCondAttack:
     """Fixed-SNR attack that lowers OpenVoice and CAM++ similarity to the clean clip."""
 
-    def __init__(self, encoders, device, snr_db=30.0, iterations=200, momentum=0.9, budget_step=0.1):
+    def __init__(self, encoders, device, snr_db=30.0, iterations=200, momentum=0.9, budget_step=0.1,
+                 whole_only=False):
         self.encoders, self.device = encoders, device        # {name: callable(x16) -> (1, d)}
         self.snr_db, self.iterations = float(snr_db), int(iterations)
         self.momentum, self.budget_step = float(momentum), float(budget_step)
+        self.whole_only = bool(whole_only)                   # skip the first/last 10 s windows
 
-    @staticmethod
-    def windows(n):
+    def windows(self, n):
         w = WINDOW_SEC * SR
-        return [(0, n)] + ([(0, w), (n - w, n)] if n > w else [])
+        return [(0, n)] + ([(0, w), (n - w, n)] if n > w and not self.whole_only else [])
 
     def sims(self, x, clean):
         """(windows, encoders) tensor of cosine similarity to the clean embeddings."""
@@ -195,7 +199,7 @@ class OpenCondAttack:
         delta = torch.zeros_like(x)
         velocity = torch.zeros_like(x)
         best_delta, best_loss = None, float("inf")
-        for _ in range(self.iterations):
+        for i in range(self.iterations):
             delta.requires_grad_(True)
             grad, current = torch.zeros_like(x), 0.0
             for v, fn in views.items():         # one backward pass per view, to keep memory flat
@@ -204,6 +208,8 @@ class OpenCondAttack:
                 current += float(loss.detach())
             if current < best_loss and float((m * delta.detach()).pow(2).mean().sqrt()) > 0:
                 best_loss, best_delta = current, delta.detach().clone()
+            if float(grad.norm()) == 0:         # similarity peaks at zero noise, so the first step can need a push
+                grad = torch.randn(x.shape, generator=torch.Generator().manual_seed(i)).to(x.device)
             with torch.no_grad():
                 g = grad * (n ** 0.5) / grad.norm().clamp_min(1e-12)
                 velocity = self.momentum * velocity + g
@@ -280,9 +286,14 @@ def main(argv=None):
         tag = ("+speech" + (f"{floor:g}" if floor else "")) if masked else ""
         eot = j.get("eot")
         tag += "+eot" if eot else ""
-        key = (snr, int(j.get("iterations", 200)))
+        names = tuple(j.get("encoders") or encoders)
+        assert set(names) <= set(encoders), f"unknown encoders {names}, expected some of {tuple(encoders)}"
+        subset = set(names) != set(encoders)
+        tag += "+" + "+".join(names) + "-only" if subset else ""
+        key = (snr, int(j.get("iterations", 200)), names)
         if key not in attacks:
-            attacks[key] = OpenCondAttack(encoders, dev, snr_db=snr, iterations=key[1])
+            attacks[key] = OpenCondAttack({n: encoders[n] for n in names}, dev, snr_db=snr, iterations=key[1],
+                                          whole_only=names == ("openvoice",))
         x, sr = sf.read(j["in"], dtype="float32")
         assert sr == SR and x.ndim == 1, f"{j['in']}: expected 16 kHz mono"
         prot, report = attacks[key].apply(x, speech_mask(x, floor=floor) if masked else None,
@@ -296,6 +307,7 @@ def main(argv=None):
         report["mask"] = "speech" if masked else None
         report["mask_floor"] = floor
         report["eot"] = eot
+        report["encoders"] = list(names)
         log[j["id"] + f"@{snr:g}" + tag] = report
         json.dump(log, open(args.log, "w"), indent=1)
         print(f"[{k}/{len(todo)}] {j['id']} @ {snr:g} dB{(' speech-masked' + (f' (floor {floor:g})' if floor else '')) if masked else ''}  SNR {report['snr_db']:.1f}  "

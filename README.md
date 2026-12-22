@@ -248,6 +248,7 @@ The trained attack was weaker everywhere, even on untouched audio, which pointed
 | `experiments/cleanups.py` | MP3, AAC, Opus and band-limit clean-ups, shared by the attack (to train through) and the notebooks (to test) |
 | `experiments/colab_eot_eval.ipynb` | OpenVoice attack trained through MP3 and band-limiting, tested on those and on unseen AAC and Opus (the trained attack failed because of a training fault) |
 | `experiments/eot_probe.py`, `colab_eot_probe.ipynb` | Measures why training through clean-ups failed, and compares five fixes on 4 clips |
+| `experiments/colab_ovonly_eval.ipynb` | Full run of the repaired attack: OpenVoice only, with and without clean-up training, cloned after MP3, band-limit, AAC and Opus, against matched noise (not yet run) |
 | `experiments/colab_safespeech_eval.ipynb` | Runs SafeSpeech unmodified as a baseline (not yet run) |
 
 ### Licences
