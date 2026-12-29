@@ -226,8 +226,16 @@ The trained attack was weaker everywhere, even on untouched audio, which pointed
 ### Not yet known
 
 - Whether the repaired clean-up training (OpenVoice only) protects real clones after MP3, AAC and Opus, at 35 and 40 dB.
-- Whether attacks survive stronger purification (DeepFilterNet, diffusion).
+- How much of a published defence's effect (AntiFake, SafeSpeech) is reproduced by matched noise.
+- Whether attacks survive stronger purification (DeepFilterNet, neural codecs, diffusion).
+- Whether the results hold beyond 16 speakers and one dataset.
 - A blind listening test, and more than one seed.
+
+### Notes on testing AntiFake
+
+- Its d-vector encoder is the same file as Resemblyzer's (identical SHA-256), so Resemblyzer is not a held-out judge for it. CAM++ takes its place.
+- In the released `run.py`, the AdaIN-VC encoder never gets its trained weights, so that part of the attack aims at a random target. `antifake_batch.py` can run it as released or with the weights loaded.
+- It shortens long pauses and raises quiet clips, so noise has to be measured against that processed audio, not the original.
 
 ### Experiment files
 
@@ -249,13 +257,19 @@ The trained attack was weaker everywhere, even on untouched audio, which pointed
 | `experiments/colab_eot_eval.ipynb` | OpenVoice attack trained through MP3 and band-limiting, tested on those and on unseen AAC and Opus (the trained attack failed because of a training fault) |
 | `experiments/eot_probe.py`, `colab_eot_probe.ipynb` | Measures why training through clean-ups failed, and compares five fixes on 4 clips |
 | `experiments/colab_ovonly_eval.ipynb` | Full run of the repaired attack: OpenVoice only, with and without clean-up training, cloned after MP3, band-limit, AAC and Opus, against matched noise (not yet run) |
-| `experiments/colab_safespeech_eval.ipynb` | Runs SafeSpeech unmodified as a baseline (not yet run) |
+| `experiments/colab_published_defences_eval.ipynb` | AntiFake and SafeSpeech, run with their own code, against matched noise on OpenVoice, XTTS and F5 (not yet run) |
+| `experiments/antifake_batch.py` | Runs AntiFake's own code on many clips without human ratings; contains none of its code |
+| `experiments/colab_purifier_eval.ipynb`, `purify_worker.py` | Protected audio after DeepFilterNet, EnCodec and Vocos, then cloned (not yet run) |
+| `experiments/colab_many_speakers_eval.ipynb` | The OpenVoice-only attack on 50 LibriSpeech and 50 VCTK speakers, three cloning seeds (not yet run) |
+| `experiments/evalkit.py`, `clone_worker.py`, `judge_campplus.py` | Shared matched noise, cloning, judging and statistics for the three notebooks above |
+| `experiments/colab_safespeech_eval.ipynb` | Earlier SafeSpeech-only test on XTTS. Never run; replaced by `colab_published_defences_eval.ipynb` |
 
 ### Licences
 
 - XTTS-v2 weights are non-commercial (CPML) and F5-TTS weights are CC-BY-NC-4.0. The XTTS and F5 attacks are research tools for measuring protection. They are not part of `attacks/` or the Silsila serving path.
 - OpenVoice v2 (MIT) and CosyVoice 2's CAM++ (Apache-2.0) are commercially usable, so the OpenVoice + CAM++ attack is the one that could ship.
-- SafeSpeech's surrogate (BERT-VITS2) is AGPL-3.0, so no SafeSpeech code enters this repo. The notebook clones it separately.
+- SafeSpeech's own code is MIT, but its repo includes BERT-VITS2 under AGPL-3.0, and those model weights have no stated licence. No SafeSpeech code enters this repo; the notebooks clone it separately.
+- AntiFake was published under MIT, and its LICENSE file was deleted on 30 May 2024 with no replacement. The notebook uses the last commit that carries it (`a4a154a`), and none of its code enters this repo. Its YourTTS encoder is CC BY-NC-ND 4.0. Ask the authors before publishing with it.
 
 ---
 
