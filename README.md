@@ -10,7 +10,7 @@
 > - Attacking a cloner's **own** voice conditioning works on that cloner: XTTS-v2 clone identification drops from 95% to 17%, and OpenVoice v2 from 83% to 2%.
 > - That protection **does not transfer** to other cloners. F5-TTS, an in-context cloner with no speaker encoder, resisted every attack. Even a white-box attack on F5 itself fails at 15 dB, and more optimisation steps don't help.
 > - The XTTS attack still passes at 35 dB (PESQ 3.24, noise below the room tone in pauses), but MP3, denoising or band-limiting removes it.
-> - The OpenVoice + CAM++ attack, the only one with commercially usable models, passes even at 40 dB (PESQ 3.82, noise in pauses at −57 dBFS), where a speaker verifier accepts 17% of clones instead of 94%. MP3 defeats it at 40 dB; it survives MP3 at 30 dB, and narrowly at 35 dB.
+> - **Best result:** an attack on OpenVoice v2 alone, trained through MP3 and band-limiting, stops OpenVoice clones at 40 dB (PESQ 3.80) and still does after MP3, AAC and Opus (clone ID 0.19–0.31, against 0.73–0.83 for clean audio). It uses only a commercially usable model (MIT). About a quarter of clips are still cloned recognisably after at least one of those codecs.
 > - Keeping the noise only under the speech makes pauses silent but weakens protection, and MP3 removes it. Leaving a quiet floor in the pauses is no better than lowering the overall level.
 >
 > Details are in [Research findings](#research-findings-ensemble-attack-branch) below.
@@ -54,7 +54,7 @@ What this shows:
 4. **Protection does not transfer between cloners.** Each conditioning attack defeats the cloner it was built against and almost nothing else. Encoder-based cloners don't share a weakness.
 5. **In-context cloners resist.** F5-TTS copies the reference spectrogram in context. A white-box attack on F5's flow-matching loss lowers clone ID only from 0.98 to 0.92 at 30 dB and 0.47 at 15 dB (stage A below), and 600 steps do no better than 200 (stage D). SafeSpeech reports F5 protection at about 7.7 dB SNR.
 6. **Quality depends on the target.** OpenVoice is stopped at 40 dB (PESQ 3.82) and XTTS at 35 dB (PESQ 3.24), both with noise below the room tone in pauses. At 30 dB the noise is a faint hiss; at 20–25 dB it is clearly audible.
-7. **Robustness depends on the attack.** The XTTS attack does not survive MP3, denoising or band-limiting. The OpenVoice + CAM++ attack survives MP3 at 30 dB and narrowly at 35 dB, but not at 40 dB (room-tone run).
+7. **Robustness depends on the attack.** The XTTS attack does not survive MP3, denoising or band-limiting. The OpenVoice + CAM++ attack survives MP3 at 30 dB and narrowly at 35 dB, but not at 40 dB (room-tone run). Attacking OpenVoice alone and training through clean-ups survives MP3, AAC and Opus at 40 dB.
 8. **Judges disagree.** ResNet and UniSpeech-SAT often drop far more than Resemblyzer. UniSpeech-SAT is thrown by noise alone (matched noise at 15 dB drops it from 0.92 to 0.66, while Resemblyzer stays at 0.95), so Resemblyzer is the more conservative judge.
 9. **The attacks lean on the quiet parts.** Confining the noise to speech (a speech mask) makes pauses silent and raises PESQ, but at the same SNR it protects much less, and MP3 strips it. Noise in pauses and quiet frames is doing much of the work.
 
@@ -221,11 +221,27 @@ The trained attack was weaker everywhere, even on untouched audio, which pointed
 - Rule set before the run: beat every ordinary attack after MP3 on all 4 clips, and on average after clean-up. Only the OpenVoice-only version passes.
 - Part of the gain comes from dropping CAM++ (0.57 → 0.41), the rest from the training (0.41 → 0.30). Training costs strength on untouched audio and AAC.
 - OpenVoice-only noise barely moves CAM++ (similarity about 0.95), so any effect on CAM++-based cloners such as CosyVoice is given up. The transfer-function version is the best compromise: it moves CAM++ after every clean-up (−0.48 to −0.07).
-- These are embedding similarities on 4 clips, not clones. A full run has to confirm them.
+- These are embedding similarities on 4 clips, not clones. The full run below confirms them.
+
+**C. The full run passes at 40 dB** (`colab_ovonly_eval.ipynb`, 32 clips, real OpenVoice v2 clones). Resemblyzer clone ID, with the share of clones a verifier still accepts:
+
+| Attack | None | MP3 64k (seen) | 8 kHz band-limit (seen) | AAC 64k (unseen) | Opus 32k (unseen) | PESQ |
+|---|---|---|---|---|---|---|
+| Clean audio | 0.83 | 0.78 | 0.52 | 0.83 | 0.73 | – |
+| **OpenVoice only, trained, 40 dB** | **0.19 (8%)** | **0.27 (17%)** | **0.17 (11%)** | **0.27 (14%)** | **0.31 (38%)** | 3.80 |
+| OpenVoice only, 40 dB | 0.03 (2%) | 0.34 (20%) | 0.14 (25%) | 0.09 (9%) | 0.47 (50%), fails | 3.76 |
+| OpenVoice + CAM++, 40 dB | 0.25 (17%) | 0.48 (47%), fails | 0.28 (38%) | 0.41 (34%), fails | 0.61 (72%), fails | 3.82 |
+| **OpenVoice only, trained, 35 dB** | **0.12 (6%)** | **0.09 (8%)** | **0.05 (8%)** | **0.16 (6%)** | **0.25 (17%)** | 3.38 |
+| OpenVoice only, 35 dB | 0.03 (0%) | 0.14 (16%) | 0.08 (17%) | 0.02 (0%) | 0.28 (31%) | 3.28 |
+| OpenVoice + CAM++, 35 dB | 0.08 (5%) | 0.38 (25%) | 0.20 (28%) | 0.17 (12%) | 0.44 (56%), fails | 3.34 |
+
+- The trained attack meets the rule set before the run at both levels: ID below 0.40, and clones further from the speaker than clones of clean audio and of matched noise after the same clean-up. Matched noise does nothing (0.75–0.83 after MP3, AAC and Opus).
+- Much of the gain comes from dropping CAM++. Training adds a small, consistent gain after MP3, band-limiting and Opus (all three judges), and costs some protection on untouched audio and AAC. At 40 dB it lowers the worst case from 0.47 to 0.31. At 35 dB the untrained version also stays under the bar everywhere, but it was not compared with matched noise after clean-up.
+- **Protection is uneven.** At 40 dB, 9 of 32 clips (6 of 16 speakers) still have both clones identified after at least one of MP3, AAC or Opus; at 35 dB, 5 of 32 (4 speakers). After Opus at 40 dB a verifier still accepts 38% of clones.
+- Limits: OpenVoice v2 only, ordinary compression rather than an attacker removing the noise, 16 speakers, one seed, no listening test.
 
 ### Not yet known
 
-- Whether the repaired clean-up training (OpenVoice only) protects real clones after MP3, AAC and Opus, at 35 and 40 dB.
 - How much of a published defence's effect (AntiFake, SafeSpeech) is reproduced by matched noise.
 - Whether attacks survive stronger purification (DeepFilterNet, neural codecs, diffusion).
 - Whether the results hold beyond 16 speakers and one dataset.
@@ -256,7 +272,7 @@ The trained attack was weaker everywhere, even on untouched audio, which pointed
 | `experiments/cleanups.py` | MP3, AAC, Opus and band-limit clean-ups, shared by the attack (to train through) and the notebooks (to test) |
 | `experiments/colab_eot_eval.ipynb` | OpenVoice attack trained through MP3 and band-limiting, tested on those and on unseen AAC and Opus (the trained attack failed because of a training fault) |
 | `experiments/eot_probe.py`, `colab_eot_probe.ipynb` | Measures why training through clean-ups failed, and compares five fixes on 4 clips |
-| `experiments/colab_ovonly_eval.ipynb` | Full run of the repaired attack: OpenVoice only, with and without clean-up training, cloned after MP3, band-limit, AAC and Opus, against matched noise (not yet run) |
+| `experiments/colab_ovonly_eval.ipynb` | Full run of the repaired attack: OpenVoice only, with and without clean-up training, cloned after MP3, band-limit, AAC and Opus, against matched noise |
 | `experiments/colab_published_defences_eval.ipynb` | AntiFake and SafeSpeech, run with their own code, against matched noise on OpenVoice, XTTS and F5 (not yet run) |
 | `experiments/antifake_batch.py` | Runs AntiFake's own code on many clips without human ratings; contains none of its code |
 | `experiments/colab_purifier_eval.ipynb`, `purify_worker.py` | Protected audio after DeepFilterNet, EnCodec and Vocos, then cloned (not yet run) |
@@ -267,7 +283,7 @@ The trained attack was weaker everywhere, even on untouched audio, which pointed
 ### Licences
 
 - XTTS-v2 weights are non-commercial (CPML) and F5-TTS weights are CC-BY-NC-4.0. The XTTS and F5 attacks are research tools for measuring protection. They are not part of `attacks/` or the Silsila serving path.
-- OpenVoice v2 (MIT) and CosyVoice 2's CAM++ (Apache-2.0) are commercially usable, so the OpenVoice + CAM++ attack is the one that could ship.
+- OpenVoice v2 (MIT) and CosyVoice 2's CAM++ (Apache-2.0) are commercially usable, so the attacks on them, including the OpenVoice-only one, are the ones that could ship.
 - SafeSpeech's own code is MIT, but its repo includes BERT-VITS2 under AGPL-3.0, and those model weights have no stated licence. No SafeSpeech code enters this repo; the notebooks clone it separately.
 - AntiFake was published under MIT, and its LICENSE file was deleted on 30 May 2024 with no replacement. The notebook uses the last commit that carries it (`a4a154a`), and none of its code enters this repo. Its YourTTS encoder is CC BY-NC-ND 4.0. Ask the authors before publishing with it.
 
