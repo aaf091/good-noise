@@ -314,6 +314,7 @@ Limits:
 | `experiments/colab_many_speakers_eval.ipynb` | The OpenVoice-only attack on 50 LibriSpeech and 50 VCTK speakers, three cloning seeds (not yet run) |
 | `experiments/colab_openvoice_paper_eval.ipynb` | Gradient sizes on all 32 clips, the OpenVoice + CAM++ attack at equal iterations, and speaker-level intervals (not yet run) |
 | `experiments/colab_defence_benchmark_eval.ipynb` | Four defences on 40 new speakers from LibriSpeech and VCTK, against matched and white noise, on OpenVoice, XTTS and F5 (not yet run) |
+| `experiments/colab_ambient_sound_eval.ipynb` | Ordinary rain, music and babble mixed in at 17 dB, against white noise, on OpenVoice, XTTS and F5 (not yet run) |
 | `experiments/evalkit.py`, `clone_worker.py`, `judge_campplus.py` | Shared matched noise, cloning, judging and statistics for the five notebooks above |
 | `experiments/colab_safespeech_eval.ipynb` | Earlier SafeSpeech-only test on XTTS. Never run; replaced by `colab_published_defences_eval.ipynb` |
 
