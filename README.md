@@ -11,6 +11,7 @@
 > - That protection **does not transfer** to other cloners. F5-TTS, an in-context cloner with no speaker encoder, resisted every attack. Even a white-box attack on F5 itself fails at 15 dB, and more optimisation steps don't help.
 > - The XTTS attack still passes at 35 dB (PESQ 3.24, noise below the room tone in pauses), but MP3, denoising or band-limiting removes it.
 > - **Best result:** an attack on OpenVoice v2 alone, trained through MP3 and band-limiting, stops OpenVoice clones at 40 dB (PESQ 3.80) and still does after MP3, AAC and Opus (clone ID 0.19–0.31, against 0.73–0.83 for clean audio). It uses only a commercially usable model (MIT). About a quarter of clips are still cloned recognisably after at least one of those codecs.
+> - **Published defences:** on zero-shot cloning, noise with the same loudness and spectrum reproduces most of SafeSpeech's effect (88% on XTTS-v2, all of it on F5-TTS). AntiFake does beat its matched noise there, but doesn't stop cloning.
 > - Keeping the noise only under the speech makes pauses silent but weakens protection, and MP3 removes it. Leaving a quiet floor in the pauses is no better than lowering the overall level.
 >
 > Details are in [Research findings](#research-findings-ensemble-attack-branch) below.
@@ -240,9 +241,37 @@ The trained attack was weaker everywhere, even on untouched audio, which pointed
 - **Protection is uneven.** At 40 dB, 9 of 32 clips (6 of 16 speakers) still have both clones identified after at least one of MP3, AAC or Opus; at 35 dB, 5 of 32 (4 speakers). After Opus at 40 dB a verifier still accepts 38% of clones.
 - Limits: OpenVoice v2 only, ordinary compression rather than an attacker removing the noise, 16 speakers, one seed, no listening test.
 
+### Published defences against matched noise
+
+`colab_published_defences_eval.ipynb`: 32 clips, 16 speakers, each defence run with its own code. Matched noise has the same loudness and long-term spectrum as the defence's perturbation, with random phase. *Noise share* is the part of the drop in speaker similarity that matched noise reproduces. Intervals are 95% and resample speakers. The three judges are ResNet / UniSpeech-SAT / CAM++.
+
+| Cloner | Defence | Clone ID, clean | Clone ID, matched noise | Clone ID, protected | Clearly beats noise | Noise share (median judge) |
+|---|---|---|---|---|---|---|
+| XTTS-v2 | AntiFake | 0.98 / 0.47 / 1.00 | 0.92 / 0.44 / 0.94 | 0.69 / 0.30 / 0.67 | Yes | 36% |
+| XTTS-v2 | SafeSpeech | 1.00 / 0.55 / 0.98 | 0.92 / 0.33 / 0.89 | 0.86 / 0.33 / 0.86 | No | **88%** |
+| F5-TTS | AntiFake | 1.00 / 0.89 / 0.97 | 1.00 / 0.78 / 0.91 | 0.94 / 0.59 / 0.83 | Yes | 39% |
+| F5-TTS | SafeSpeech | 1.00 / 0.94 / 0.98 | 0.48 / 0.33 / 0.42 | 0.45 / 0.44 / 0.48 | No | **113%** |
+| OpenVoice v2 | AntiFake | 0.58 / 0.19 / 0.70 | 0.39 / 0.22 / 0.50 | 0.31 / 0.20 / 0.47 | No | no clear effect |
+| OpenVoice v2 | SafeSpeech | 0.59 / 0.19 / 0.72 | 0.34 / 0.17 / 0.42 | 0.47 / 0.23 / 0.48 | No | 135% of a very small effect |
+
+- **SafeSpeech's effect on zero-shot cloning is mostly noise.** On F5 it lowers similarity a lot (ResNet +0.377 [0.327, 0.426]), but matched noise does the same on every judge (share 107% [100, 114], 116% [96, 142], 113% [99, 127]). On XTTS the share is 88% [72, 104] on ResNet and 78% [64, 96] on CAM++.
+- **AntiFake has a real adversarial part** on XTTS and F5, beating matched noise on all three judges, but it doesn't stop cloning: its clones are still identified far above the 0.40 bar on two of three judges.
+- **Subtracting noise changes which defence looks better.** On F5, SafeSpeech is clearly ahead before and AntiFake clearly ahead after.
+- The go/no-go rule was tightened after a 2-clip trial and committed before the full results came in (`ef19e68`). Both of its conditions are met.
+- AntiFake on OpenVoice falls under 0.40 on two judges, but so does matched noise, and its clean baseline is already low, so this isn't protection.
+
+Limits:
+
+- SafeSpeech is designed mainly against *fine-tuning* a model on protected audio, which is not tested here. This result covers only its zero-shot protection.
+- Matched noise copies each defence's own spectrum, so this shows that the fine structure of the perturbation adds little, not that any noise would do as well. A white-noise control at the same SNR is still needed.
+- The defences run at their own noise levels (AntiFake averages 19.5 dB SNR, 14 to 24), so this is not a comparison at equal loudness.
+- AntiFake was run as released, where one of its three encoders has untrained weights. It has to be rerun with the weights loaded (`trained_avc`) before calling it weak.
+- 16 speakers, one dataset, one seed.
+
 ### Not yet known
 
-- How much of a published defence's effect (AntiFake, SafeSpeech) is reproduced by matched noise.
+- Whether the published-defence result holds against white noise, with AntiFake's weights fixed, and for more defences.
+- SafeSpeech's main case, protection against fine-tuning.
 - Whether attacks survive stronger purification (DeepFilterNet, neural codecs, diffusion).
 - Whether the results hold beyond 16 speakers and one dataset.
 - A blind listening test, and more than one seed.
@@ -273,7 +302,7 @@ The trained attack was weaker everywhere, even on untouched audio, which pointed
 | `experiments/colab_eot_eval.ipynb` | OpenVoice attack trained through MP3 and band-limiting, tested on those and on unseen AAC and Opus (the trained attack failed because of a training fault) |
 | `experiments/eot_probe.py`, `colab_eot_probe.ipynb` | Measures why training through clean-ups failed, and compares five fixes on 4 clips |
 | `experiments/colab_ovonly_eval.ipynb` | Full run of the repaired attack: OpenVoice only, with and without clean-up training, cloned after MP3, band-limit, AAC and Opus, against matched noise |
-| `experiments/colab_published_defences_eval.ipynb` | AntiFake and SafeSpeech, run with their own code, against matched noise on OpenVoice, XTTS and F5 (not yet run) |
+| `experiments/colab_published_defences_eval.ipynb` | AntiFake and SafeSpeech, run with their own code, against matched noise on OpenVoice, XTTS and F5 |
 | `experiments/antifake_batch.py` | Runs AntiFake's own code on many clips without human ratings; contains none of its code |
 | `experiments/colab_purifier_eval.ipynb`, `purify_worker.py` | Protected audio after DeepFilterNet, EnCodec and Vocos, then cloned (not yet run) |
 | `experiments/colab_many_speakers_eval.ipynb` | The OpenVoice-only attack on 50 LibriSpeech and 50 VCTK speakers, three cloning seeds (not yet run) |
