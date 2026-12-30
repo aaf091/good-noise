@@ -128,7 +128,9 @@ def gradients(x, encoders, ffmpeg, snr_db):
             g = torch.autograd.grad(F.cosine_similarity(enc(fn(x + d)), ref, dim=-1).mean(), d)[0]
             if v == "none":
                 base = g
-            out[f"{e}|{v}"] = {"size vs none": float(g.norm() / base.norm()),
+            power = torch.fft.rfft(g.squeeze(0)).abs().pow(2)
+            bands = [float(b.sum() / power.sum()) for b in torch.tensor_split(power, 8)]     # shares of 0-1, 1-2, ... 7-8 kHz
+            out[f"{e}|{v}"] = {"size vs none": float(g.norm() / base.norm()), "energy per kHz": bands,
                                "direction vs none": float(F.cosine_similarity(g, base).mean())}
     return out
 
@@ -155,7 +157,10 @@ def main(argv=None):
     ap.add_argument("--snr", type=float, default=35.0)
     ap.add_argument("--iterations", type=int, default=100)
     ap.add_argument("--variants", nargs="+", default=list(VARIANTS), choices=VARIANTS)
+    ap.add_argument("--gradients-only", action="store_true", help="measure the gradients and run no attack")
     args = ap.parse_args(argv)
+    if args.gradients_only:
+        args.variants = []
 
     jobs = json.load(open(args.jobs))
     res = json.load(open(args.results)) if os.path.exists(args.results) else {}

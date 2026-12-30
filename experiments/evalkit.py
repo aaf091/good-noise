@@ -234,6 +234,18 @@ class Study:
         return sum(self.mean(j, cloner, cond, "ID") < bar for j in judges) >= np.ceil(2 * len(judges) / 3)
 
 
+class Pooled(Study):
+    """Several scored Studies read as one, e.g. two datasets. Each keeps its own line-up; speakers are pooled."""
+
+    def __init__(self, studies):
+        self.studies, self.judges = list(studies), studies[0].judges
+        self.scores = {}
+        for n, st in enumerate(self.studies):
+            for key, per in st.scores.items():
+                self.scores.setdefault(key, {}).update({(n, c): ((n, v[0]), *v[1:]) for c, v in per.items()})
+        self.scores = {k: v for k, v in self.scores.items() if all(k in st.scores for st in self.studies)}
+
+
 def audio_quality(clean, other):
     """SNR and wide-band PESQ of a 16 kHz pair of equal origin."""
     from pesq import pesq
