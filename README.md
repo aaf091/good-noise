@@ -254,6 +254,12 @@ The trained attack was weaker everywhere, even on untouched audio, which pointed
 | OpenVoice v2 | AntiFake | 0.58 / 0.19 / 0.70 | 0.39 / 0.22 / 0.50 | 0.31 / 0.20 / 0.47 | No | no clear effect |
 | OpenVoice v2 | SafeSpeech | 0.59 / 0.19 / 0.72 | 0.34 / 0.17 / 0.42 | 0.47 / 0.23 / 0.48 | No | 135% of a very small effect |
 
+| Defence | SNR | PESQ | PESQ, matched noise |
+|---|---|---|---|
+| AntiFake | 19.5 dB (14 to 24) | 1.54 | 1.56 |
+| SafeSpeech | 11.8 dB | 1.13 | 1.17 |
+
+- **Both add a lot of noise.** PESQ is 1.54 and 1.13 (the scale runs from about 1 to 4.6). For scale, the OpenVoice-only attack above works at 40 dB and PESQ 3.80, though only against OpenVoice.
 - **SafeSpeech's effect on zero-shot cloning is mostly noise.** On F5 it lowers similarity a lot (ResNet +0.377 [0.327, 0.426]), but matched noise does the same on every judge (share 107% [100, 114], 116% [96, 142], 113% [99, 127]). On XTTS the share is 88% [72, 104] on ResNet and 78% [64, 96] on CAM++.
 - **AntiFake has a real adversarial part** on XTTS and F5, beating matched noise on all three judges, but it doesn't stop cloning: its clones are still identified far above the 0.40 bar on two of three judges.
 - **Subtracting noise changes which defence looks better.** On F5, SafeSpeech is clearly ahead before and AntiFake clearly ahead after.
@@ -264,7 +270,7 @@ Limits:
 
 - SafeSpeech is designed mainly against *fine-tuning* a model on protected audio, which is not tested here. This result covers only its zero-shot protection.
 - Matched noise copies each defence's own spectrum, so this shows that the fine structure of the perturbation adds little, not that any noise would do as well. A white-noise control at the same SNR is still needed.
-- The defences run at their own noise levels (AntiFake averages 19.5 dB SNR, 14 to 24), so this is not a comparison at equal loudness.
+- The defences run at their own noise levels, and SafeSpeech is 7.7 dB louder, so this is not a comparison at equal loudness. The ranking change on F5 partly reflects that.
 - AntiFake was run as released, where one of its three encoders has untrained weights. It has to be rerun with the weights loaded (`trained_avc`) before calling it weak.
 - 16 speakers, one dataset, one seed.
 
