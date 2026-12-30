@@ -269,8 +269,8 @@ The trained attack was weaker everywhere, even on untouched audio, which pointed
 Limits:
 
 - SafeSpeech is designed mainly against *fine-tuning* a model on protected audio, which is not tested here. This result covers only its zero-shot protection.
-- Matched noise copies each defence's own spectrum, so this shows that the fine structure of the perturbation adds little, not that any noise would do as well. A white-noise control at the same SNR is still needed.
-- The defences run at their own noise levels, and SafeSpeech is 7.7 dB louder, so this is not a comparison at equal loudness. The ranking change on F5 partly reflects that.
+- Matched noise copies each defence's own spectrum, so this shows that the fine structure of the perturbation adds little, not that any noise would do as well. Stage D of the notebook tests white noise at the same SNR (built, not yet run).
+- The defences run at their own noise levels, and SafeSpeech is 7.7 dB louder, so this is not a comparison at equal loudness. The ranking change on F5 partly reflects that. Stage D compares both at 20 dB (built, not yet run).
 - AntiFake was run as released, where one of its three encoders has untrained weights. It has to be rerun with the weights loaded (`trained_avc`) before calling it weak.
 - 16 speakers, one dataset, one seed.
 
