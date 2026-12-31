@@ -17,6 +17,7 @@ exploding.
 
 from __future__ import annotations
 
+import sys
 import warnings
 
 _APPLIED = False
@@ -59,8 +60,12 @@ def _patch_hf_auth_token() -> bool:
             # repo and expects a missing file to surface as ValueError (see
             # speechbrain/inference/interfaces.py `except ValueError`). Newer hubs
             # raise RemoteEntryNotFoundError, an OSError subclass, which sails past
-            # that handler and kills the load. Translate only this case; every
-            # other failure propagates untouched.
+            # that handler and kills the load. Translate only this case, and only
+            # for SpeechBrain: transformers also probes for optional files, such as
+            # adapter_config.json, and treats a ValueError as fatal.
+            caller = sys._getframe(1).f_globals.get("__name__", "")
+            if caller.split(".")[0] != "speechbrain":
+                raise
             raise ValueError(f"entry not found: {exc}") from exc
 
     _shimmed.__wrapped__ = original
